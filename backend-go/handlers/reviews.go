@@ -6,11 +6,11 @@ import (
 	"log"
 	"time"
 
+	"github.com/concord/backend-go/config"
+	"github.com/concord/backend-go/db"
+	"github.com/concord/backend-go/models"
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
-	"github.com/lexai/backend-go/config"
-	"github.com/lexai/backend-go/db"
-	"github.com/lexai/backend-go/models"
 )
 
 type ReviewHandler struct {

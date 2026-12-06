@@ -1,12 +1,14 @@
 import Redis from 'ioredis';
+import { errorMessage } from './utils/errors';
 import crypto from 'crypto';
 import { config } from './config';
 import { pool, updateContractStatus, insertReview, writeAuditEvent } from './db';
 import { orchestrator } from './pipeline/orchestrator';
 import { buildRedlinedDocx } from './services/docx-builder';
 import { buildRiskPdf } from './services/pdf-exporter';
-import * as local_storage from './services/local-storage';
+import * as storage from './services/storage';
 import { ContractReviewState } from './pipeline/state';
+import { runNegotiationJob } from './negotiation/job';
 import express from 'express';
 
 const app = express();
@@ -15,9 +17,10 @@ app.get('/health', (_req, res) => res.status(200).send('worker alive'));
 const port = process.env.PORT || 3000;
 app.listen(port, () => console.log(`[worker] health check listening on ${port}`));
 
-export { LexAIPipelineSDK, SDKOptions } from './sdk';
+export { ConcordSDK, SDKOptions } from './sdk';
 
 const QUEUE_NAME = 'pipeline:jobs';
+const NEGOTIATION_QUEUE = 'negotiation:jobs';
 
 async function processJob(job: {
   contract_id: string;
@@ -65,12 +68,16 @@ async function processJob(job: {
 
     const pdfBytes = await buildRiskPdf(report, finalState.clauses || []);
 
-    // 5. Save artifacts to local storage
+    // 5. Save artifacts to object storage (S3 / MinIO)
     const docxKey = `outputs/${job.contract_id}/redlined.docx`;
     const pdfKey = `outputs/${job.contract_id}/risk_report.pdf`;
 
-    await local_storage.put(docxBytes, docxKey);
-    await local_storage.put(pdfBytes, pdfKey);
+    await storage.put(
+      docxBytes,
+      docxKey,
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+    );
+    await storage.put(pdfBytes, pdfKey, 'application/pdf');
 
     // 6. Insert review record into PostgreSQL
     const reviewId = await insertReview({
@@ -122,8 +129,8 @@ async function processJob(job: {
     }
 
     console.log(`[worker] Successfully processed contract review for: ${job.contract_id}`);
-  } catch (err: any) {
-    console.error(`[worker] Failed to process contract ${job.contract_id}: ${err.message}`);
+  } catch (err) {
+    console.error(`[worker] Failed to process contract ${job.contract_id}: ${errorMessage(err)}`);
     // Update contract status to error
     await pool
       .query('UPDATE contracts SET status = $1, updated_at = NOW() WHERE id = $2', [
@@ -148,6 +155,10 @@ async function startWorker() {
     console.error(`[worker] Redis error: ${err.message}`);
   });
 
+  // BLPOP holds its connection, so progress events go out on a second one.
+  const publisher = redis.duplicate();
+  const publish = (runId: string, event: object) => publisher.publish(`negotiation:${runId}`, JSON.stringify(event));
+
   // Prove the DB connection works (and log which host it's actually using,
   // password redacted) before waiting on jobs — every prior failure here
   // only surfaced once a job was already picked up and processing had
@@ -157,21 +168,30 @@ async function startWorker() {
     const dbHost = new URL(config.databaseUrl).host;
     console.log(`[worker] Testing database connection to: ${dbHost}`);
     await pool.query('SELECT 1');
-    console.log('[worker] Database connection OK (lexai schema reachable)');
-  } catch (err: any) {
-    console.error(`[worker] Database connection test FAILED: ${err.message}`);
+    console.log('[worker] Database connection OK');
+  } catch (err) {
+    console.error(`[worker] Database connection test FAILED: ${errorMessage(err)}`);
     console.error('[worker] Jobs will be picked up but every one will fail until this is fixed.');
   }
 
   // Main processing loop
   while (true) {
     try {
-      console.log(`[worker] Waiting for job on queue: ${QUEUE_NAME}...`);
-      const result = await redis.blpop(QUEUE_NAME, 0);
+      console.log(`[worker] Waiting for jobs on ${QUEUE_NAME}, ${NEGOTIATION_QUEUE}...`);
+      const result = await redis.blpop(QUEUE_NAME, NEGOTIATION_QUEUE, 0);
       if (!result) continue;
 
-      const [, payloadStr] = result;
+      const [queue, payloadStr] = result;
       const job = JSON.parse(payloadStr);
+
+      if (queue === NEGOTIATION_QUEUE) {
+        if (typeof job.run_id !== 'string') {
+          console.warn('[worker] Received malformed negotiation job, skipping:', payloadStr);
+          continue;
+        }
+        await runNegotiationJob(job.run_id, publish);
+        continue;
+      }
 
       if (!job.contract_id || !job.contract_text) {
         console.warn('[worker] Received malformed job payload, skipping:', payloadStr);
@@ -179,8 +199,8 @@ async function startWorker() {
       }
 
       await processJob(job);
-    } catch (err: any) {
-      console.error(`[worker] Error in worker processing loop: ${err.message}`);
+    } catch (err) {
+      console.error(`[worker] Error in worker processing loop: ${errorMessage(err)}`);
       // Sleep for a short duration to prevent infinite tight loop on persistent failures
       await new Promise((resolve) => setTimeout(resolve, 5000));
     }

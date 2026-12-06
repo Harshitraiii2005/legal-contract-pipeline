@@ -32,8 +32,12 @@ type Config struct {
 	// MLflow
 	MLflowTrackingURI string
 
-	// Storage
-	StorageRoot string
+	// Object storage: S3 in AWS, MinIO locally (S3Endpoint set).
+	S3Bucket          string
+	S3Region          string
+	S3Endpoint        string
+	S3AccessKeyID     string
+	S3SecretAccessKey string
 
 	// Email
 	SMTPHost     string
@@ -69,7 +73,11 @@ func Load() *Config {
 
 		MLflowTrackingURI: getEnv("MLFLOW_TRACKING_URI", "http://localhost:5000"),
 
-		StorageRoot: getEnv("STORAGE_ROOT", "/data/legal-pipeline"),
+		S3Bucket:          getEnv("S3_BUCKET", "concord-contracts"),
+		S3Region:          getEnv("S3_REGION", getEnv("AWS_REGION", "us-east-1")),
+		S3Endpoint:        getEnv("S3_ENDPOINT", ""),
+		S3AccessKeyID:     getEnv("S3_ACCESS_KEY_ID", ""),
+		S3SecretAccessKey: getEnv("S3_SECRET_ACCESS_KEY", ""),
 
 		SMTPHost:     getEnv("SMTP_HOST", "smtp.sendgrid.net"),
 		SMTPPort:     getEnvInt("SMTP_PORT", 587),
@@ -77,7 +85,7 @@ func Load() *Config {
 		SMTPPassword: getEnv("SMTP_PASSWORD", ""),
 		FromEmail:    getEnv("FROM_EMAIL", "noreply@legalai.example.com"),
 
-		CORSOrigins: getEnvList("CORS_ORIGINS", []string{"http://localhost:5173", "http://localhost:3000"}),
+		CORSOrigins: getEnvList("CORS_ORIGINS", []string{"http://localhost:5173", "http://localhost:8085"}),
 		MaxUploadMB: getEnvInt("MAX_UPLOAD_MB", 50),
 		Port:        getEnv("PORT", "8000"),
 	}

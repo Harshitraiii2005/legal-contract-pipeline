@@ -9,7 +9,8 @@ import crypto from 'crypto';
 // prompt text (e.g. a code-side schema change).
 export const CACHE_SCHEMA_VERSION = '3';
 
-const CACHE_FILE = path.join(__dirname, '../../../evals/.llm_cache_node.json');
+const CACHE_FILE =
+  process.env.LLM_CACHE_FILE || path.join(__dirname, '../../../evals/.llm_cache_node.json');
 
 // Loaded once per process and kept in memory. Previously every call read
 // the whole file, mutated it, and rewrote it — under concurrent agent
@@ -27,13 +28,17 @@ function loadCache(): Record<string, string> {
   if (cache) return cache;
   try {
     fs.mkdirSync(path.dirname(CACHE_FILE), { recursive: true });
-  } catch (e) {}
+  } catch (e) {
+    console.warn(`[llm-cache] cannot create ${path.dirname(CACHE_FILE)}, cache will not persist:`, (e as Error).message);
+  }
   let loaded: Record<string, string> = {};
   try {
     if (fs.existsSync(CACHE_FILE)) {
       loaded = JSON.parse(fs.readFileSync(CACHE_FILE, 'utf8'));
     }
-  } catch (e) {}
+  } catch (e) {
+    console.warn(`[llm-cache] ignoring unreadable cache ${CACHE_FILE}:`, (e as Error).message);
+  }
   cache = loaded;
   return cache;
 }
@@ -45,9 +50,12 @@ function flushCache(): void {
     fs.writeFileSync(tmpFile, JSON.stringify(cache, null, 2), 'utf8');
     fs.renameSync(tmpFile, CACHE_FILE);
   } catch (e) {
+    console.warn(`[llm-cache] failed to persist ${CACHE_FILE}:`, (e as Error).message);
     try {
       fs.unlinkSync(tmpFile);
-    } catch (e2) {}
+    } catch {
+      // the temp file was never created
+    }
   }
 }
 

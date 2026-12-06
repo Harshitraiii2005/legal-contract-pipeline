@@ -6,18 +6,17 @@ import (
 	"context"
 	"encoding/xml"
 	"io"
-	"io/ioutil"
 	"log"
 	"path/filepath"
 	"strings"
 	"time"
 
+	"github.com/concord/backend-go/config"
+	"github.com/concord/backend-go/db"
+	"github.com/concord/backend-go/models"
+	"github.com/concord/backend-go/services"
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
-	"github.com/lexai/backend-go/config"
-	"github.com/lexai/backend-go/db"
-	"github.com/lexai/backend-go/models"
-	"github.com/lexai/backend-go/services"
 )
 
 type ContractHandler struct {
@@ -50,7 +49,7 @@ func (h *ContractHandler) Upload(c *fiber.Ctx) error {
 	}
 	defer f.Close()
 
-	content, err := ioutil.ReadAll(f)
+	content, err := io.ReadAll(f)
 	if err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"detail": "Failed to read file"})
 	}
@@ -168,7 +167,10 @@ func (h *ContractHandler) DownloadRedline(c *fiber.Ctx) error {
 		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"detail": "Redlined DOCX file is missing from storage"})
 	}
 	defer reader.Close()
-	data, _ := ioutil.ReadAll(reader)
+	data, err := io.ReadAll(reader)
+	if err != nil {
+		return c.Status(fiber.StatusBadGateway).JSON(fiber.Map{"detail": "Could not read redlined DOCX from storage"})
+	}
 
 	c.Set("Content-Type", "application/vnd.openxmlformats-officedocument.wordprocessingml.document")
 	c.Set("Content-Disposition", `attachment; filename="redlined_`+contractName+`.docx"`)
@@ -195,7 +197,10 @@ func (h *ContractHandler) DownloadReport(c *fiber.Ctx) error {
 		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"detail": "Risk report PDF file is missing from storage"})
 	}
 	defer reader.Close()
-	data, _ := ioutil.ReadAll(reader)
+	data, err := io.ReadAll(reader)
+	if err != nil {
+		return c.Status(fiber.StatusBadGateway).JSON(fiber.Map{"detail": "Could not read risk report PDF from storage"})
+	}
 
 	c.Set("Content-Type", "application/pdf")
 	c.Set("Content-Disposition", `attachment; filename="risk_report_`+contractName+`.pdf"`)

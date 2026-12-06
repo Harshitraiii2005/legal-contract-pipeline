@@ -1,51 +1,67 @@
 package services
 
 import (
+	"bytes"
+	"context"
 	"fmt"
 	"io"
-	"io/ioutil"
-	"os"
-	"path/filepath"
 
-	"github.com/lexai/backend-go/config"
+	"github.com/aws/aws-sdk-go-v2/aws"
+	awsconfig "github.com/aws/aws-sdk-go-v2/config"
+	"github.com/aws/aws-sdk-go-v2/credentials"
+	"github.com/aws/aws-sdk-go-v2/service/s3"
+	"github.com/concord/backend-go/config"
 )
 
-// Storage provides local file storage operations.
+// Storage is object storage: S3 in AWS, MinIO locally (S3_ENDPOINT set).
 type Storage struct {
-	Root string
+	client *s3.Client
+	bucket string
 }
 
-// NewStorage creates a new storage service.
-func NewStorage(cfg *config.Config) *Storage {
-	return &Storage{Root: cfg.StorageRoot}
-}
-
-// Put writes data to the given storage key.
-func (s *Storage) Put(data []byte, key string) error {
-	fullPath := filepath.Join(s.Root, key)
-	dir := filepath.Dir(fullPath)
-	if err := os.MkdirAll(dir, 0755); err != nil {
-		return fmt.Errorf("failed to create directory %s: %w", dir, err)
+// NewStorage builds an S3 client. Credentials come from S3_ACCESS_KEY_ID /
+// S3_SECRET_ACCESS_KEY when set (MinIO), otherwise the default AWS chain
+// (env, ~/.aws, ECS task role).
+func NewStorage(cfg *config.Config) (*Storage, error) {
+	opts := []func(*awsconfig.LoadOptions) error{awsconfig.WithRegion(cfg.S3Region)}
+	if cfg.S3AccessKeyID != "" {
+		opts = append(opts, awsconfig.WithCredentialsProvider(
+			credentials.NewStaticCredentialsProvider(cfg.S3AccessKeyID, cfg.S3SecretAccessKey, "")))
 	}
-	return ioutil.WriteFile(fullPath, data, 0644)
-}
-
-// Get returns a ReadCloser for the given storage key.
-func (s *Storage) Get(key string) (io.ReadCloser, error) {
-	fullPath := filepath.Join(s.Root, key)
-	f, err := os.Open(fullPath)
+	awsCfg, err := awsconfig.LoadDefaultConfig(context.Background(), opts...)
 	if err != nil {
-		if os.IsNotExist(err) {
-			return nil, fmt.Errorf("file not found: %s", key)
-		}
-		return nil, err
+		return nil, fmt.Errorf("load AWS config: %w", err)
 	}
-	return f, nil
+	client := s3.NewFromConfig(awsCfg, func(o *s3.Options) {
+		if cfg.S3Endpoint != "" {
+			o.BaseEndpoint = aws.String(cfg.S3Endpoint)
+			o.UsePathStyle = true
+		}
+	})
+	return &Storage{client: client, bucket: cfg.S3Bucket}, nil
 }
 
-// Exists checks if a file exists at the given key.
-func (s *Storage) Exists(key string) bool {
-	fullPath := filepath.Join(s.Root, key)
-	_, err := os.Stat(fullPath)
-	return err == nil
+// Put writes data to the given key.
+func (s *Storage) Put(data []byte, key string) error {
+	_, err := s.client.PutObject(context.Background(), &s3.PutObjectInput{
+		Bucket: aws.String(s.bucket),
+		Key:    aws.String(key),
+		Body:   bytes.NewReader(data),
+	})
+	if err != nil {
+		return fmt.Errorf("put s3://%s/%s: %w", s.bucket, key, err)
+	}
+	return nil
+}
+
+// Get returns a reader for the given key; the caller closes it.
+func (s *Storage) Get(key string) (io.ReadCloser, error) {
+	out, err := s.client.GetObject(context.Background(), &s3.GetObjectInput{
+		Bucket: aws.String(s.bucket),
+		Key:    aws.String(key),
+	})
+	if err != nil {
+		return nil, fmt.Errorf("get s3://%s/%s: %w", s.bucket, key, err)
+	}
+	return out.Body, nil
 }

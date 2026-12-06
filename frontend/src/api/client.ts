@@ -1,6 +1,6 @@
 import axios from "axios";
 
-const BASE_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8000/api/v1";
+export const BASE_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8000/api/v1";
 
 const SESSION_KEY = "lexai_session_id";
 
@@ -9,7 +9,7 @@ const SESSION_KEY = "lexai_session_id";
 // this visitor's contracts stay private from everyone else's without any
 // form to fill in. The backend (middleware/session.go) scopes every
 // contract/review to whichever session id created it.
-function getSessionId(): string {
+export function getSessionId(): string {
   let id = localStorage.getItem(SESSION_KEY);
   if (!id) {
     id = crypto.randomUUID();
@@ -17,6 +17,12 @@ function getSessionId(): string {
   }
   return id;
 }
+
+// Typed reads of a failed request, so callers catch `unknown` instead of `any`.
+export const errorStatus = (e: unknown) => (axios.isAxiosError(e) ? e.response?.status : undefined);
+export const errorDetail = (e: unknown): string | undefined =>
+  axios.isAxiosError(e) ? e.response?.data?.detail : undefined;
+export const errorMessage = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export const apiClient = axios.create({
   baseURL: BASE_URL,

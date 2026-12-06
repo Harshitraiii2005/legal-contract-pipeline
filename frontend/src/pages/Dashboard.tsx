@@ -44,7 +44,7 @@ export default function Dashboard() {
     <div className="page dashboard">
       <header className="page__header">
         <div>
-          <h1 className="page__title">LexAI Workspace</h1>
+          <h1 className="page__title">Concord Workspace</h1>
           <p style={{ color: "var(--color-text-muted)", fontSize: "0.9rem", marginTop: "4px" }}>
             Review, redline, and analyze corporate contracts for compliance and risk.
           </p>

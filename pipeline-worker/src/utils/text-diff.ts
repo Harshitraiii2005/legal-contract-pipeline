@@ -81,3 +81,22 @@ export function diffToChanges(originalText: string, revisedText: string): DiffCh
 
   return changes;
 }
+
+// Word-level similarity in [0, 1]: 2 * LCS / (words in a + words in b),
+// ignoring whitespace and case. The negotiation engine measures concessions
+// with it ("how much closer did this side move to the other's text"), so the
+// meter is computed from the redlines themselves, not from the model's say-so.
+export function wordSimilarity(a: string, b: string): number {
+  const x = a.toLowerCase().match(/\S+/g) || [];
+  const y = b.toLowerCase().match(/\S+/g) || [];
+  if (x.length + y.length === 0) return 1;
+  let prev = new Array(y.length + 1).fill(0);
+  for (let i = 1; i <= x.length; i++) {
+    const row = new Array(y.length + 1).fill(0);
+    for (let j = 1; j <= y.length; j++) {
+      row[j] = x[i - 1] === y[j - 1] ? prev[j - 1] + 1 : Math.max(prev[j], row[j - 1]);
+    }
+    prev = row;
+  }
+  return (2 * prev[y.length]) / (x.length + y.length);
+}

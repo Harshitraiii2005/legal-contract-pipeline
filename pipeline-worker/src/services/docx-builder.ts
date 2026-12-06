@@ -7,7 +7,7 @@ export async function buildRedlinedDocx(
   edits: RedlineEdit[],
   overallScore: number
 ): Promise<Buffer> {
-  const children: any[] = [];
+  const children: Paragraph[] = [];
 
   // Title
   children.push(

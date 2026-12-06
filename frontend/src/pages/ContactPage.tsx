@@ -50,9 +50,13 @@ export default function ContactPage() {
                   <polyline points="22,6 12,13 2,6" />
                 </svg>
               </div>
-              <h3 className="contact-info__title">Email Us</h3>
-              <p className="contact-info__detail">hello@lexai.dev</p>
-              <p className="contact-info__sub">We reply within 24 hours</p>
+              <h3 className="contact-info__title">Open an Issue</h3>
+              <p className="contact-info__detail">
+                <a href="https://github.com/Harshitraiii2005/legal-contract-pipeline/issues" target="_blank" rel="noreferrer">
+                  GitHub Issues
+                </a>
+              </p>
+              <p className="contact-info__sub">Questions and feature requests</p>
             </div>
 
             <div className="contact-info__card">

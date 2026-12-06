@@ -1,5 +1,6 @@
 {
-  "name": "legal-contract-frontend",
+  "name": "concord-frontend",
+  "engines": { "node": ">=20" },
   "version": "1.0.0",
   "private": true,
   "scripts": {

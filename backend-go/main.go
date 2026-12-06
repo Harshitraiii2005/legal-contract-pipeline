@@ -1,10 +1,14 @@
 package main
 
 import (
+	"context"
 	"log"
+	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
+	"time"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/fiber/v2/middleware/compress"
@@ -13,11 +17,11 @@ import (
 	"github.com/gofiber/fiber/v2/middleware/recover"
 	"github.com/joho/godotenv"
 
-	"github.com/lexai/backend-go/config"
-	"github.com/lexai/backend-go/db"
-	"github.com/lexai/backend-go/handlers"
-	"github.com/lexai/backend-go/middleware"
-	"github.com/lexai/backend-go/services"
+	"github.com/concord/backend-go/config"
+	"github.com/concord/backend-go/db"
+	"github.com/concord/backend-go/handlers"
+	"github.com/concord/backend-go/middleware"
+	"github.com/concord/backend-go/services"
 )
 
 func main() {
@@ -26,13 +30,27 @@ func main() {
 	godotenv.Load(".env")
 
 	cfg := config.Load()
-	log.Printf("[main] Starting LexAI API Gateway (env=%s, debug=%v)", cfg.Env, cfg.Debug)
+
+	// `gateway healthcheck`: the distroless image has no shell or curl, so the
+	// Docker HEALTHCHECK runs the binary itself.
+	if len(os.Args) > 1 && os.Args[1] == "healthcheck" {
+		client := http.Client{Timeout: 3 * time.Second}
+		resp, err := client.Get("http://127.0.0.1:" + cfg.Port + "/health")
+		if err != nil || resp.StatusCode != http.StatusOK {
+			os.Exit(1)
+		}
+		os.Exit(0)
+	}
+	log.Printf("[main] Starting Concord API Gateway (env=%s, debug=%v)", cfg.Env, cfg.Debug)
 
 	// ── Database ──────────────────────────────────────────────────────
 	if err := db.Connect(cfg); err != nil {
 		log.Fatalf("[main] Database connection failed: %v", err)
 	}
 	defer db.Close()
+	if err := db.Migrate(context.Background(), db.Pool); err != nil {
+		log.Fatalf("[main] Database migration failed: %v", err)
+	}
 
 	// ── Redis Queue ───────────────────────────────────────────────────
 	queue, err := services.NewQueue(cfg)
@@ -45,7 +63,10 @@ func main() {
 	}
 
 	// ── Storage ───────────────────────────────────────────────────────
-	storage := services.NewStorage(cfg)
+	storage, err := services.NewStorage(cfg)
+	if err != nil {
+		log.Fatalf("[main] Storage init failed: %v", err)
+	}
 
 	// ── Fiber App ─────────────────────────────────────────────────────
 	app := fiber.New(fiber.Config{
@@ -56,7 +77,10 @@ func main() {
 	// Middleware
 	app.Use(recover.New())
 	app.Use(logger.New(logger.Config{Format: "${time} ${status} ${method} ${path} ${latency}\n"}))
-	app.Use(compress.New())
+	// SSE streams must not be buffered by the compressor.
+	app.Use(compress.New(compress.Config{
+		Next: func(c *fiber.Ctx) bool { return strings.HasSuffix(c.Path(), "/events") },
+	}))
 	app.Use(cors.New(cors.Config{
 		AllowOrigins:     joinOrigins(cfg.CORSOrigins),
 		AllowCredentials: true,
@@ -72,6 +96,7 @@ func main() {
 	// ── Handlers ──────────────────────────────────────────────────────
 	contractHandler := handlers.NewContractHandler(cfg, storage, queue)
 	reviewHandler := handlers.NewReviewHandler(cfg)
+	negotiationHandler := handlers.NewNegotiationHandler(queue)
 
 	// ── Routes ────────────────────────────────────────────────────────
 	// No login — but not fully open either. Every request carries an
@@ -94,6 +119,15 @@ func main() {
 	reviews.Get("/:contract_id", reviewHandler.GetReview)
 	reviews.Post("/:contract_id/approve", reviewHandler.SubmitApproval)
 	reviews.Get("/:contract_id/audit", reviewHandler.GetAuditTrail)
+
+	// Negotiations (Phase 2)
+	negotiations := api.Group("/negotiations")
+	negotiations.Post("/", negotiationHandler.Create)
+	negotiations.Get("/", negotiationHandler.List)
+	negotiations.Get("/:id", negotiationHandler.Get)
+	negotiations.Get("/:id/events", negotiationHandler.Events)
+	negotiations.Post("/:id/decisions", negotiationHandler.Decide)
+	api.Get("/playbook", negotiationHandler.Playbook)
 
 	// ── Graceful Shutdown ─────────────────────────────────────────────
 	quit := make(chan os.Signal, 1)

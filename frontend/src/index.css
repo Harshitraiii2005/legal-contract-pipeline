@@ -1522,3 +1522,127 @@ a:hover {
   border-radius: var(--radius);
   background: rgba(255, 255, 255, 0.005);
 }
+
+/* Shown on every route, including the app pages where AI output appears. */
+.disclaimer {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 50;
+  margin: 0;
+  padding: 6px 12px;
+  font-size: 0.75rem;
+  text-align: center;
+  color: var(--color-text-muted);
+  background: var(--color-bg);
+  border-top: 1px solid var(--color-border);
+}
+body {
+  padding-bottom: 32px;
+}
+
+/* ── Negotiation Arena ─────────────────────────────────────────────────── */
+.arena-dim { color: var(--color-text-dim); font-size: 0.8rem; }
+.arena-meta { width: 100%; margin: 4px 0 0; }
+.arena-note {
+  margin: 12px 0;
+  padding: 8px 12px;
+  font-size: 0.8rem;
+  color: var(--color-text-muted);
+  background: var(--color-accent-light);
+  border: 1px solid var(--color-accent-border);
+  border-radius: var(--radius-sm);
+}
+.arena-section { margin-top: 28px; }
+.arena-section__title { font-size: 1rem; font-weight: 700; margin: 0 0 12px; }
+.arena-section__row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.arena-meters { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+.arena-meter-row {
+  padding: 12px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+.arena-meter-row__head { display: flex; justify-content: space-between; gap: 8px; font-size: 0.85rem; margin-bottom: 8px; }
+.arena-meter__bar {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--color-surface-3);
+  overflow: hidden;
+}
+.arena-meter__bar span { display: block; height: 100%; background: var(--color-accent); transition: width var(--transition); }
+.arena-meter__legend { display: flex; justify-content: space-between; gap: 8px; margin-top: 6px; font-size: 0.72rem; color: var(--color-text-muted); }
+.arena-timeline { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+.arena-timeline__step {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 8px 14px;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.arena-timeline__step--active { border-color: var(--color-accent); box-shadow: var(--shadow-glow); }
+.arena-timeline__step:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+.arena-battle, .arena-outcome {
+  margin-bottom: 16px;
+  padding: 16px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+.arena-battle__head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.arena-battle__head h3 { font-size: 0.95rem; margin: 0; }
+.arena-battle__sides { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+@media (max-width: 800px) { .arena-battle__sides { grid-template-columns: 1fr; } }
+.arena-move {
+  padding: 12px;
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border);
+  border-left: 3px solid var(--color-border-hover);
+  border-radius: var(--radius-sm);
+  min-width: 0;
+}
+.arena-move--ours { border-left-color: var(--color-accent); }
+.arena-move--theirs { border-left-color: var(--color-high); }
+.arena-move--mediator { border-left-color: var(--color-low); }
+.arena-move--empty { opacity: 0.6; }
+.arena-move h4 { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; margin: 0 0 8px; color: var(--color-text-muted); }
+.arena-move__head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.arena-move__head h4 { margin: 0; }
+.arena-rationale { font-size: 0.85rem; color: var(--color-text-muted); margin: 8px 0; }
+.arena-cites { margin: 0; padding-left: 18px; font-size: 0.8rem; }
+.arena-cites li { margin: 4px 0; }
+.arena-cites q { font-family: var(--font-mono); font-size: 0.75rem; }
+.redline { font-size: 0.85rem; line-height: 1.6; white-space: pre-wrap; margin: 0; overflow-wrap: anywhere; }
+.redline del { color: var(--color-critical); background: rgba(239, 68, 68, 0.12); text-decoration: line-through; }
+.redline ins { color: var(--color-low); background: rgba(16, 185, 129, 0.12); text-decoration: underline; }
+.redline del + ins { margin-left: 0.25em; }
+.arena-decide { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 0.85rem; }
+.arena-list { margin: 0; padding-left: 20px; display: grid; gap: 10px; font-size: 0.9rem; }
+.arena-deal {
+  max-height: 480px;
+  overflow: auto;
+  padding: 16px;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  white-space: pre-wrap;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+.arena details summary { cursor: pointer; color: var(--color-text-muted); font-size: 0.85rem; }
+.negotiation-panel { display: grid; gap: 16px; }
+.negotiation-panel__form { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+.negotiation-panel__form label { display: grid; gap: 4px; font-size: 0.8rem; color: var(--color-text-muted); }
+.negotiation-panel__form select {
+  padding: 8px 10px;
+  color: var(--color-text);
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}

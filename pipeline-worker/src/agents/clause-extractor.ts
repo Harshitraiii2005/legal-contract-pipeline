@@ -1,4 +1,5 @@
 import { BaseAgent } from './base-agent';
+import { errorMessage } from '../utils/errors';
 import { ClauseExtract, ContractReviewState } from '../pipeline/state';
 import { EXTRACTION_PROMPT, PERSPECTIVE_PROMPT, HeadingListSchema, PerspectiveSchema, CLAUSE_TYPES } from '../prompts/extraction';
 
@@ -49,8 +50,8 @@ export class ClauseExtractor extends BaseAgent {
       const prompt = PERSPECTIVE_PROMPT.replace('{preamble}', preamble);
       const result = await this.callLlmObject(prompt, PerspectiveSchema);
       representedParty = result.represented_party;
-    } catch (e: any) {
-      console.warn(`[perspective_detection_failed] Error: ${e.message}`);
+    } catch (e) {
+      console.warn(`[perspective_detection_failed] Error: ${errorMessage(e)}`);
     }
 
     console.log(`[perspective_detected] Represented party: ${representedParty}`);

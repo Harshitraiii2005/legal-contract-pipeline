@@ -5,9 +5,13 @@ frontend/dist/
 mlruns/
 mlflow.db
 *.db
-backend/.coverage
 .env
 evals/results/*.tmp.json
 node_modules/
-backend-go/lexai-api
 backend-go/app
+pipeline-worker/dist/
+pipeline-worker/test_redlined.docx
+pipeline-worker/test_risk_report.pdf
+storage_data/
+.terraform/
+*.tfstate*

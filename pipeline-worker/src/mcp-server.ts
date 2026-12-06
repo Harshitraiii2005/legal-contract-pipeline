@@ -1,20 +1,22 @@
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
+import { errorMessage } from './utils/errors';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { SSEServerTransport } from '@modelcontextprotocol/sdk/server/sse.js';
 import {
   CallToolRequestSchema,
   ListToolsRequestSchema,
 } from '@modelcontextprotocol/sdk/types.js';
-import { LexAIPipelineSDK } from './sdk';
+import { ConcordSDK } from './sdk';
 import express from 'express';
+import crypto from 'crypto';
 
-// Initialize LexAI SDK
-const sdk = new LexAIPipelineSDK();
+// Initialize the Concord SDK
+const sdk = new ConcordSDK();
 
 // Create MCP Server
 const server = new Server(
   {
-    name: 'lexai-pipeline-server',
+    name: 'concord',
     version: '1.0.0',
   },
   {
@@ -98,12 +100,12 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         },
       ],
     };
-  } catch (err: any) {
+  } catch (err) {
     return {
       content: [
         {
           type: 'text',
-          text: `Error executing contract analysis: ${err.message}`,
+          text: `Error executing contract analysis: ${errorMessage(err)}`,
         },
       ],
       isError: true,
@@ -116,7 +118,24 @@ async function startServer() {
   const isSSE = process.argv.includes('--sse') || process.env.MCP_TRANSPORT === 'sse';
 
   if (isSSE) {
+    const port = parseInt(process.env.MCP_PORT || '8081', 10);
+    const host = process.env.MCP_HOST || '127.0.0.1';
+    const token = process.env.MCP_AUTH_TOKEN;
+    // Every tool call runs paid LLM analysis: never serve it to the network unauthenticated.
+    if (!token && !['127.0.0.1', 'localhost', '::1'].includes(host)) {
+      throw new Error(`MCP_AUTH_TOKEN must be set to listen on ${host}`);
+    }
+
     const app = express();
+    if (token) {
+      const expected = Buffer.from(`Bearer ${token}`);
+      const requireAuth: express.RequestHandler = (req, res, next) => {
+        const got = Buffer.from(req.get('authorization') ?? '');
+        if (got.length === expected.length && crypto.timingSafeEqual(got, expected)) return next();
+        res.status(401).send('Unauthorized');
+      };
+      app.use(requireAuth);
+    }
     app.use(express.json());
 
     const activeTransports: Record<string, SSEServerTransport> = {};
@@ -145,18 +164,15 @@ async function startServer() {
       await transport.handlePostMessage(req, res, req.body);
     });
 
-    const port = parseInt(process.env.MCP_PORT || '8081', 10);
-    const host = process.env.MCP_HOST || '0.0.0.0';
-
     app.listen(port, host, () => {
-      console.log(`[MCP Server] LexAI Pipeline MCP Server running on SSE: http://${host}:${port}`);
+      console.log(`[MCP Server] Concord MCP Server running on SSE: http://${host}:${port}`);
       console.log(`[MCP Server] GET /sse to connect, POST /message?sessionId=<id> to send messages`);
     });
   } else {
     // Default to stdio
     const transport = new StdioServerTransport();
     await server.connect(transport);
-    console.error('[MCP Server] LexAI Pipeline MCP Server running on stdio');
+    console.error('[MCP Server] Concord MCP Server running on stdio');
   }
 }
 

@@ -3,7 +3,7 @@ import { RiskScorer, getSeverity } from '../agents/risk-scorer';
 import { ComplianceChecker } from '../agents/compliance-checker';
 import { Redliner } from '../agents/redliner';
 import { ReportWriter } from '../agents/report-writer';
-import { ContractReviewState } from './state';
+import { ComplianceResult, ContractReviewState } from './state';
 
 export class Orchestrator {
   private extractor = new ClauseExtractor();
@@ -32,7 +32,7 @@ export class Orchestrator {
     // If a clause has compliance violations, force a floor of 40 on its risk score.
     const riskScores = scoredResult.risk_scores || [];
     const complianceResults = complianceResult.compliance_results || [];
-    const compMap = new Map<number, any>();
+    const compMap = new Map<number, ComplianceResult>();
     for (const r of complianceResults) {
       compMap.set(r.clause_id, r);
     }

@@ -43,7 +43,7 @@ export default function LandingPage() {
           <h1 className="hero__title">
             Transform Contract Review
             <br />
-            with <span className="hero__gradient-text">LexAI Pipeline</span>
+            with <span className="hero__gradient-text">Concord</span>
           </h1>
           <p className="hero__subtitle">
             Analyze, score, and redline legal contracts in minutes — not days.
@@ -71,7 +71,7 @@ export default function LandingPage() {
               <div className="hero__preview-dots">
                 <span /><span /><span />
               </div>
-              <span className="hero__preview-url">app.lexai.dev / dashboard</span>
+              <span className="hero__preview-url">concord / dashboard</span>
             </div>
             <div className="hero__preview-body">
               <div className="hero__preview-sidebar">
@@ -111,7 +111,7 @@ export default function LandingPage() {
         <div className="section__container">
           <span className="section__eyebrow">Our Vision</span>
           <h2 className="section__title">
-            Why We Built <span className="text-gradient">LexAI</span>
+            Why We Built <span className="text-gradient">Concord</span>
           </h2>
           <p className="section__description">
             Legal teams spend <strong>60%+ of their time</strong> on repetitive contract review.
@@ -129,7 +129,7 @@ export default function LandingPage() {
               </div>
               <h3 className="vision__card-title">Hours → Minutes</h3>
               <p className="vision__card-text">
-                What takes a junior associate 4 to 6 hours, LexAI completes in under 3 minutes
+                What takes a junior associate 4 to 6 hours, Concord completes in under 3 minutes
                 with higher consistency and none of the errors that creep in from fatigue.
               </p>
             </div>
@@ -261,7 +261,7 @@ export default function LandingPage() {
                   <button
                     key={key}
                     className={`clause-btn ${activeClause === key ? "clause-btn--active" : ""}`}
-                    onClick={() => setActiveClause(key as any)}
+                    onClick={() => setActiveClause(key as keyof typeof CLAUSE_EXPLORER_DATA)}
                   >
                     {CLAUSE_EXPLORER_DATA[key as keyof typeof CLAUSE_EXPLORER_DATA].name}
                   </button>

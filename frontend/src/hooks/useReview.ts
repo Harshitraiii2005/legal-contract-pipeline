@@ -20,7 +20,7 @@ export function useReview(contractId?: string) {
     selectContract(contractId);
     fetchAudit(contractId);
 
-    let intervalId: any = null;
+    let intervalId: ReturnType<typeof setInterval> | null = null;
 
     const shouldPoll =
       currentContract &&

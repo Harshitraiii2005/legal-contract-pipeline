@@ -1,9 +1,10 @@
 import { Pool } from 'pg';
 import { config } from './config';
 import crypto from 'crypto';
+import type { ClauseExtract, ClauseRiskScore, ComplianceResult, RedlineEdit } from './pipeline/state';
 
 // This app's tables live in the "lexai" schema, not "public" — see
-// backend-go/schema.sql for why (DATABASE_URL may point at a Postgres
+// backend-go/db/migrations/001_initial.sql for why (DATABASE_URL may point at a Postgres
 // instance shared with an unrelated app). "contracts"/"reviews" below
 // resolve into "lexai" without being schema-qualified; audit.audit_logs
 // stays explicitly schema-qualified (see writeAuditEvent below) and is
@@ -14,16 +15,17 @@ import crypto from 'crypto';
 // query on 'connect' below (not just the startup-option variant this
 // replaced) — so search_path itself is NOT the cause; something about the
 // connection itself is failing before any query can run. Ruled out so
-// far: this exact config works fine against the database's External URL
-// from outside Render. Still unverified: whether DATABASE_URL on the
-// deployed service is actually correct, and whether `ssl:
-// { rejectUnauthorized: false }` (present before any of today's changes)
-// is compatible with Render's Internal Postgres URL specifically — only
-// External has been tested. See index.ts's startup connection test log
-// for whatever the real error turns out to be.
+// far: the External URL works from outside Render. Still unverified:
+// whether DATABASE_URL on the deployed service is actually correct.
+// See index.ts's startup connection test log for the real error.
+//
+// TLS comes from DATABASE_URL's sslmode, not from code: sslmode=require
+// (verified TLS) for the External URL, sslmode=disable for local compose.
+// Certificate checks used to be switched off here for every environment;
+// if a server's certificate truly cannot be verified, opt out explicitly
+// with sslmode=no-verify in that environment's DATABASE_URL.
 export const pool = new Pool({
   connectionString: config.databaseUrl,
-  ssl: { rejectUnauthorized: false },
 });
 
 pool.on('error', (err) => {
@@ -57,10 +59,10 @@ export async function updateContractStatus(
 
 export async function insertReview(review: {
   contractId: string;
-  clauses: any[];
-  riskScores: any[];
-  complianceResults: any[];
-  redlineEdits: any[];
+  clauses: ClauseExtract[];
+  riskScores: ClauseRiskScore[];
+  complianceResults: ComplianceResult[];
+  redlineEdits: RedlineEdit[];
   executiveSummary: string;
   overallScore: number;
   representedParty: string;
@@ -103,7 +105,7 @@ export async function writeAuditEvent(
   userId: string | null,
   reviewId: string | null,
   agentName: string | null,
-  payload: any
+  payload: unknown
 ) {
   const id = crypto.randomUUID();
   const query = `

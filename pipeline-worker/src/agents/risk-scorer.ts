@@ -1,6 +1,7 @@
 import { BaseAgent } from './base-agent';
+import { errorMessage } from '../utils/errors';
 import { ClauseExtract, ClauseRiskScore, ContractReviewState } from '../pipeline/state';
-import { vectorStoreService } from '../services/vector-store';
+import { vectorStoreService, type RagHit } from '../services/vector-store';
 import { BATCH_SCORE_PROMPT, REASONING_FALLBACK_PROMPT, BatchScoreSchema } from '../prompts/scoring';
 import { SEVERITY_THRESHOLDS } from '../constants';
 
@@ -140,8 +141,8 @@ export class RiskScorer extends BaseAgent {
         for (const s of retryResults) {
           idToScore.set(s.clause_id, s);
         }
-      } catch (e: any) {
-        console.warn(`[missing_scores_retry_failed] Error: ${e.message}`);
+      } catch (e) {
+        console.warn(`[missing_scores_retry_failed] Error: ${errorMessage(e)}`);
       }
       missing = clauses.filter((c) => !idToScore.has(c.id));
     }
@@ -189,7 +190,7 @@ export class RiskScorer extends BaseAgent {
     const results = resultDict.results;
 
     const scores: ClauseRiskScore[] = [];
-    const hitsMap = new Map<number, any[]>();
+    const hitsMap = new Map<number, RagHit[]>();
     const textMap = new Map<number, string>();
     const typeMap = new Map<number, string>();
 
@@ -295,8 +296,8 @@ export class RiskScorer extends BaseAgent {
         const [grounded] = groundReasoningNumbers(reasoning, clauseText);
         return grounded;
       }
-    } catch (e: any) {
-      console.warn(`[reasoning_retry_failed] Error: ${e.message}`);
+    } catch (e) {
+      console.warn(`[reasoning_retry_failed] Error: ${errorMessage(e)}`);
     }
 
     return (
@@ -305,7 +306,7 @@ export class RiskScorer extends BaseAgent {
     );
   }
 
-  private formatRagContext(hits: any[]): string {
+  private formatRagContext(hits: RagHit[]): string {
     if (!hits || hits.length === 0) {
       return 'No similar clauses found in historical data.';
     }

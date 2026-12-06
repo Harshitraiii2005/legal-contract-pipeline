@@ -20,7 +20,7 @@ export function Footer() {
                   </linearGradient>
                 </defs>
               </svg>
-              <span className="footer__brand-name">LexAI Pipeline</span>
+              <span className="footer__brand-name">Concord</span>
             </Link>
             <p className="footer__tagline">
               AI powered contract analysis for modern legal teams.
@@ -64,7 +64,7 @@ export function Footer() {
 
         <div className="footer__bottom">
           <p className="footer__copy">
-            © {year} LexAI Pipeline. All rights reserved.
+            © {year} Concord. A portfolio project, not legal advice.
           </p>
           <div className="footer__social">
             <a href="#" aria-label="LinkedIn" className="footer__social-link">

@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"log"
 
+	"github.com/concord/backend-go/config"
 	"github.com/go-redis/redis/v8"
-	"github.com/lexai/backend-go/config"
 )
 
 // Queue provides Redis-based job enqueueing for the Node.js pipeline worker.
@@ -57,6 +57,32 @@ func (q *Queue) Enqueue(ctx context.Context, job PipelineJob) error {
 
 	log.Printf("[queue] Enqueued pipeline job for contract %s", job.ContractID)
 	return nil
+}
+
+// NegotiationQueue is the Redis list negotiation jobs go on; the worker
+// BLPOPs it alongside the review queue.
+const NegotiationQueue = "negotiation:jobs"
+
+// EnqueueNegotiation pushes a negotiation job. The worker loads everything
+// else (contract, review, config) from Postgres by run id.
+func (q *Queue) EnqueueNegotiation(ctx context.Context, runID string) error {
+	data, _ := json.Marshal(map[string]string{"run_id": runID})
+	return q.client.RPush(ctx, NegotiationQueue, data).Err()
+}
+
+// NegotiationChannel is the pub/sub channel the worker publishes a run's
+// progress events on.
+func NegotiationChannel(runID string) string { return "negotiation:" + runID }
+
+// Subscribe opens a pub/sub subscription and waits until Redis confirms it,
+// so nothing published after this returns can be missed.
+func (q *Queue) Subscribe(ctx context.Context, channel string) (*redis.PubSub, error) {
+	sub := q.client.Subscribe(ctx, channel)
+	if _, err := sub.Receive(ctx); err != nil {
+		sub.Close()
+		return nil, err
+	}
+	return sub, nil
 }
 
 // Close closes the Redis connection.

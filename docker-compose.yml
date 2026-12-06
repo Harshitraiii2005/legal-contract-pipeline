@@ -1,0 +1,108 @@
+# Concord local stack: docker compose up --build
+#   App            http://localhost:8085
+#   API gateway    http://localhost:8000/health
+#   MinIO console  http://localhost:9001  (concord / MINIO_ROOT_PASSWORD)
+# Service passwords and LLM keys come from your shell or ./.env: cp .env.example .env
+
+x-backend-env: &backend-env
+  DATABASE_URL: postgresql://legal:${POSTGRES_PASSWORD}@postgres:5432/legaldb?sslmode=disable
+  REDIS_URL: redis://redis:6379/0
+  S3_ENDPOINT: http://minio:9000
+  S3_BUCKET: concord-contracts
+  S3_REGION: us-east-1
+  S3_ACCESS_KEY_ID: concord
+  S3_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD}
+
+x-backend-deps: &backend-deps
+  postgres: { condition: service_healthy }
+  redis: { condition: service_healthy }
+  minio-init: { condition: service_completed_successfully }
+
+services:
+  postgres:
+    # Postgres 16 with pgvector (playbook embeddings). The gateway applies
+    # backend-go/db/migrations on startup.
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: legal
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env (see .env.example)}
+      POSTGRES_DB: legaldb
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    # Host port only matters for running services outside compose.
+    ports: ["${POSTGRES_PORT:-5432}:5432"]
+    healthcheck:
+      # TCP, not the socket: the init-time server only listens on the socket,
+      # so this stays unhealthy until initdb has finished.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U legal -d legaldb"]
+      interval: 2s
+      retries: 30
+
+  redis:
+    image: redis:7-alpine
+    ports: ["${REDIS_PORT:-6379}:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      retries: 30
+
+  # MinIO no longer publishes community images to Docker Hub; Chainguard
+  # builds current releases from source.
+  minio:
+    image: cgr.dev/chainguard/minio:latest   # breakpoint-ignore: Chainguard's free tier only publishes :latest
+    command: server /data --console-address :9001
+    environment:
+      MINIO_ROOT_USER: concord
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?set it in .env (see .env.example)}
+    volumes: [miniodata:/data]
+    ports: ["9000:9000", "9001:9001"]
+
+  minio-init:
+    image: cgr.dev/chainguard/minio-client:latest-dev   # -dev variant has a shell
+    depends_on: [minio]
+    environment:
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+    entrypoint:
+      - sh
+      - -c
+      - |
+        until mc alias set local http://minio:9000 concord "$$MINIO_ROOT_PASSWORD" >/dev/null; do sleep 1; done
+        mc mb --ignore-existing local/concord-contracts
+
+  gateway:
+    build: ./backend-go
+    environment:
+      <<: *backend-env
+      PORT: "8000"
+      CORS_ORIGINS: http://localhost:8085,http://localhost:5173
+    ports: ["8000:8000"]
+    depends_on: *backend-deps
+    restart: unless-stopped
+
+  worker:
+    build: ./pipeline-worker
+    environment:
+      <<: *backend-env
+      PORT: "3000"
+      LLM_PROVIDER: ${LLM_PROVIDER:-openai}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o}
+      BEDROCK_MODEL: ${BEDROCK_MODEL:-global.anthropic.claude-opus-5-5}
+      AWS_REGION: ${AWS_REGION:-us-east-1}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      AWS_SESSION_TOKEN: ${AWS_SESSION_TOKEN:-}
+      PINECONE_API_KEY: ${PINECONE_API_KEY:-}
+      NEGOTIATION_MAX_COST_USD: ${NEGOTIATION_MAX_COST_USD:-1}
+      NEGOTIATION_MAX_TOKENS: ${NEGOTIATION_MAX_TOKENS:-300000}
+    depends_on: *backend-deps
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    ports: ["8085:8080"]
+    depends_on: [gateway]
+
+volumes:
+  pgdata:
+  miniodata:
