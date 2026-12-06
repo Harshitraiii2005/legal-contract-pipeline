@@ -18,6 +18,12 @@ export function getSessionId(): string {
   return id;
 }
 
+// Typed reads of a failed request, so callers catch `unknown` instead of `any`.
+export const errorStatus = (e: unknown) => (axios.isAxiosError(e) ? e.response?.status : undefined);
+export const errorDetail = (e: unknown): string | undefined =>
+  axios.isAxiosError(e) ? e.response?.data?.detail : undefined;
+export const errorMessage = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
 export const apiClient = axios.create({
   baseURL: BASE_URL,
   timeout: 60_000,

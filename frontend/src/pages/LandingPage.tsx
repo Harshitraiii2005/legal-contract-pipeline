@@ -261,7 +261,7 @@ export default function LandingPage() {
                   <button
                     key={key}
                     className={`clause-btn ${activeClause === key ? "clause-btn--active" : ""}`}
-                    onClick={() => setActiveClause(key as any)}
+                    onClick={() => setActiveClause(key as keyof typeof CLAUSE_EXPLORER_DATA)}
                   >
                     {CLAUSE_EXPLORER_DATA[key as keyof typeof CLAUSE_EXPLORER_DATA].name}
                   </button>

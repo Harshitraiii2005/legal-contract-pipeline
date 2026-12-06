@@ -17,7 +17,21 @@ import { ClauseExtract, ContractReviewState } from '../pipeline/state';
 const DATASETS_DIR = path.join(__dirname, '../../../evals/datasets');
 const RESULTS_DIR = path.join(__dirname, '../../../evals/results');
 
-function loadJsonl(file: string): any[] {
+interface ScoringRow {
+  clause_text: string;
+  clause_type: string;
+  represented_party?: string;
+  expected_score: number;
+  expected_severity: string;
+}
+
+interface ComplianceRow {
+  clause_text: string;
+  clause_type: string;
+  expected_violated_frameworks?: string[];
+}
+
+function loadJsonl<T>(file: string): T[] {
   return fs
     .readFileSync(path.join(DATASETS_DIR, file), 'utf8')
     .split('\n')
@@ -25,7 +39,7 @@ function loadJsonl(file: string): any[] {
     .map((l) => JSON.parse(l));
 }
 
-function writeResults(name: string, data: any) {
+function writeResults(name: string, data: unknown) {
   fs.mkdirSync(RESULTS_DIR, { recursive: true });
   const file = path.join(RESULTS_DIR, `${name}.json`);
   fs.writeFileSync(file, JSON.stringify(data, null, 2), 'utf8');
@@ -36,13 +50,13 @@ const SCORE_TOLERANCE = 20;
 
 async function runScoringEval() {
   console.log('\n=== Scoring eval (evals/datasets/labelled_clauses.jsonl) ===');
-  const rows = loadJsonl('labelled_clauses.jsonl');
+  const rows = loadJsonl<ScoringRow>('labelled_clauses.jsonl');
   const scorer = new RiskScorer();
 
   let correctScore = 0;
   let correctSeverity = 0;
   const absErrors: number[] = [];
-  const perExample: any[] = [];
+  const perExample: Record<string, unknown>[] = [];
 
   for (let i = 0; i < rows.length; i++) {
     const row = rows[i];
@@ -88,20 +102,20 @@ async function runScoringEval() {
 
 async function runComplianceEval() {
   console.log('\n=== Compliance eval (evals/datasets/labelled_compliance.jsonl) ===');
-  const rows = loadJsonl('labelled_compliance.jsonl');
+  const rows = loadJsonl<ComplianceRow>('labelled_compliance.jsonl');
   const checker = new ComplianceChecker();
 
   let truePositives = 0;
   let falsePositives = 0;
   let falseNegatives = 0;
-  const perExample: any[] = [];
+  const perExample: Record<string, unknown>[] = [];
 
   for (let i = 0; i < rows.length; i++) {
     const row = rows[i];
     const clause: ClauseExtract = { id: 1, type: row.clause_type, heading: '', text: row.clause_text };
     const state = { clauses: [clause] } as Partial<ContractReviewState> as ContractReviewState;
     const result = await checker.execute(state);
-    const flagged = new Set((result.compliance_results?.[0]?.violations || []).map((v: any) => v.framework));
+    const flagged = new Set((result.compliance_results?.[0]?.violations || []).map((v) => v.framework));
     const expected = new Set<string>(row.expected_violated_frameworks || []);
 
     for (const f of flagged) if (expected.has(f)) truePositives++;

@@ -246,7 +246,11 @@ func (h *NegotiationHandler) Events(c *fiber.Ctx) error {
 		sub.Close()
 		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"detail": "Negotiation not found"})
 	}
-	rounds, _ := loadRounds(ctx, runID)
+	rounds, err := loadRounds(ctx, runID)
+	if err != nil {
+		sub.Close()
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"detail": "Could not load negotiation rounds"})
+	}
 
 	c.Set("Content-Type", "text/event-stream")
 	c.Set("Cache-Control", "no-cache")

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { errorDetail } from "../api/client";
 import { negotiationsApi, type CounterpartyStyle, type NegotiationRun } from "../api/negotiations";
 
 export function NegotiationPanel({ contractId }: { contractId: string }) {
@@ -23,8 +24,8 @@ export function NegotiationPanel({ contractId }: { contractId: string }) {
     try {
       const { data } = await negotiationsApi.create(contractId, rounds, style);
       navigate(`/negotiate/${data.id}`);
-    } catch (e: any) {
-      setError(e.response?.data?.detail ?? "Could not start the negotiation.");
+    } catch (e) {
+      setError(errorDetail(e) ?? "Could not start the negotiation.");
       setStarting(false);
     }
   };

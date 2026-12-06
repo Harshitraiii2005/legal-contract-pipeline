@@ -4,6 +4,7 @@
 // "negotiation:<run_id>", which the gateway relays to the browser as SSE.
 
 import { pool, writeAuditEvent } from '../db';
+import { errorMessage } from '../utils/errors';
 import { config } from '../config';
 import { Budget } from '../llm/cost';
 import { COUNTERPARTY_STYLES, type CounterpartyStyle } from '../prompts/negotiation';
@@ -95,8 +96,8 @@ export async function runNegotiationJob(
       tokens: result.spent.tokens,
     });
     console.log(`[negotiation] run ${runId} completed (${result.stop_reason}, ${result.rounds_run} rounds, $${result.spent.cost_usd})`);
-  } catch (err: any) {
-    const message = String(err?.message ?? err).slice(0, 500);
+  } catch (err) {
+    const message = String(errorMessage(err) ?? err).slice(0, 500);
     console.error(`[negotiation] run ${runId} failed: ${message}`);
     await pool
       .query(`UPDATE negotiation_runs SET status = 'failed', error = $2, updated_at = now() WHERE id = $1`, [runId, message])

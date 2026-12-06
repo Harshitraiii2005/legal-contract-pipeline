@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { Contract, Review, AuditEvent, contractsApi, reviewsApi } from "../api/client";
+import { Contract, Review, AuditEvent, contractsApi, reviewsApi, errorDetail, errorMessage } from "../api/client";
 
 interface ReviewStore {
   contracts: Contract[];
@@ -30,8 +30,8 @@ export const useReviewStore = create<ReviewStore>((set, get) => ({
     try {
       const { data } = await contractsApi.list();
       set({ contracts: data, loading: false });
-    } catch (e: any) {
-      set({ error: e.message, loading: false });
+    } catch (e) {
+      set({ error: errorMessage(e), loading: false });
     }
   },
 
@@ -41,8 +41,8 @@ export const useReviewStore = create<ReviewStore>((set, get) => ({
       const { data } = await contractsApi.upload(file);
       set((s) => ({ contracts: [data, ...s.contracts], loading: false }));
       return data;
-    } catch (e: any) {
-      set({ error: e.response?.data?.detail ?? e.message, loading: false });
+    } catch (e) {
+      set({ error: errorDetail(e) ?? errorMessage(e), loading: false });
       throw e;
     }
   },
@@ -59,8 +59,8 @@ export const useReviewStore = create<ReviewStore>((set, get) => ({
       const review = reviewRes.status === "fulfilled" ? reviewRes.value.data : null;
 
       set({ currentContract: contract, currentReview: review, loading: false });
-    } catch (e: any) {
-      set({ error: e.message, loading: false });
+    } catch (e) {
+      set({ error: errorMessage(e), loading: false });
     }
   },
 
@@ -71,8 +71,8 @@ export const useReviewStore = create<ReviewStore>((set, get) => ({
       // Refresh
       await get().selectContract(contractId);
       await get().fetchContracts();
-    } catch (e: any) {
-      set({ error: e.response?.data?.detail ?? e.message, loading: false });
+    } catch (e) {
+      set({ error: errorDetail(e) ?? errorMessage(e), loading: false });
       throw e;
     }
   },
@@ -81,8 +81,8 @@ export const useReviewStore = create<ReviewStore>((set, get) => ({
     try {
       const { data } = await reviewsApi.audit(contractId);
       set({ auditEvents: data });
-    } catch (e: any) {
-      set({ error: e.message });
+    } catch (e) {
+      set({ error: errorMessage(e) });
     }
   },
 

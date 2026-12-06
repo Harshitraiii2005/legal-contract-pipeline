@@ -1,8 +1,20 @@
-import { Pinecone } from '@pinecone-database/pinecone';
+import { Pinecone, type Index } from '@pinecone-database/pinecone';
+import { errorMessage } from '../utils/errors';
 import { config } from '../config';
 import crypto from 'crypto';
 
-let pipeline: any = null;
+// The slice of @xenova/transformers used here (types/transformers.d.ts declares the module untyped).
+type Encoder = (text: string, opts: { pooling: 'mean'; normalize: boolean }) => Promise<{ data: Float32Array }>;
+
+export interface RagHit {
+  id: string;
+  score: number;
+  text: string;
+  type: string;
+  risk_score?: number;
+}
+
+let pipeline: Encoder | null = null;
 let encoderUnavailable = false;
 
 async function getEncoder() {
@@ -10,8 +22,8 @@ async function getEncoder() {
   if (encoderUnavailable) return null; // don't retry a failed model download on every call
   try {
     // Dynamically import @xenova/transformers to keep it optional
-    const { pipeline: loadPipeline } = await (import('@xenova/transformers') as any);
-    pipeline = await loadPipeline('feature-extraction', 'Xenova/all-MiniLM-L6-v2');
+    const { pipeline: loadPipeline } = await import('@xenova/transformers');
+    pipeline = (await loadPipeline('feature-extraction', 'Xenova/all-MiniLM-L6-v2')) as Encoder;
     return pipeline;
   } catch (err) {
     console.warn('[vector_store] Failed to load @xenova/transformers, RAG embeddings will be mocked.');
@@ -22,7 +34,7 @@ async function getEncoder() {
 
 export class VectorStoreService {
   private pc: Pinecone | null = null;
-  private index: any = null;
+  private index: Index | null = null;
 
   constructor() {
     if (config.pineconeApiKey) {
@@ -36,8 +48,10 @@ export class VectorStoreService {
 
     try {
       const indexName = config.pineconeIndex;
-      const indexes = await this.pc.listIndexes();
-      const existing = (Array.isArray(indexes) ? indexes : (indexes as any).indexes || []).map((i: any) => typeof i === 'string' ? i : i.name);
+      // SDK v1 returns an array, v2+ returns { indexes }: accept both.
+      const listed: unknown = await this.pc.listIndexes();
+      const raw: unknown[] = Array.isArray(listed) ? listed : (listed as { indexes?: unknown[] }).indexes || [];
+      const existing = raw.map((i) => (typeof i === 'string' ? i : (i as { name: string }).name));
 
       if (!existing.includes(indexName)) {
         await this.pc.createIndex({
@@ -49,13 +63,13 @@ export class VectorStoreService {
       }
       this.index = this.pc.index(indexName);
       return this.index;
-    } catch (err: any) {
-      console.warn(`[vector_store] Failed to initialize Pinecone index: ${err.message}`);
+    } catch (err) {
+      console.warn(`[vector_store] Failed to initialize Pinecone index: ${errorMessage(err)}`);
       return null;
     }
   }
 
-  async query(text: string, topK: number = 3, filter?: any): Promise<any[]> {
+  async query(text: string, topK: number = 3, filter?: object): Promise<RagHit[]> {
     try {
       const index = await this.getIndex();
       if (!index) return [];
@@ -63,25 +77,16 @@ export class VectorStoreService {
       const vec = await this.embed(text);
       if (!vec) return [];
 
-      const queryRequest: any = {
-        vector: vec,
-        topK,
-        includeMetadata: true,
-      };
-      if (filter) {
-        queryRequest.filter = filter;
-      }
-
-      const response = await index.query(queryRequest);
-      return (response.matches || []).map((match: any) => ({
+      const response = await index.query({ vector: vec, topK, includeMetadata: true, ...(filter ? { filter } : {}) });
+      return (response.matches || []).map((match) => ({
         id: match.id,
-        score: Math.round(match.score * 10000) / 10000,
-        text: match.metadata?.text || '',
-        type: match.metadata?.type || '',
-        risk_score: match.metadata?.risk_score,
+        score: Math.round((match.score ?? 0) * 10000) / 10000,
+        text: String(match.metadata?.text || ''),
+        type: String(match.metadata?.type || ''),
+        risk_score: match.metadata?.risk_score as number | undefined,
       }));
-    } catch (err: any) {
-      console.warn(`[vector_store] Query failed: ${err.message}`);
+    } catch (err) {
+      console.warn(`[vector_store] Query failed: ${errorMessage(err)}`);
       return [];
     }
   }
@@ -113,8 +118,8 @@ export class VectorStoreService {
           },
         },
       ]);
-    } catch (err: any) {
-      console.warn(`[vector_store] Upsert failed: ${err.message}`);
+    } catch (err) {
+      console.warn(`[vector_store] Upsert failed: ${errorMessage(err)}`);
     }
     return docId;
   }
@@ -128,8 +133,8 @@ export class VectorStoreService {
     try {
       const output = await encoder(text, { pooling: 'mean', normalize: true });
       return Array.from(output.data);
-    } catch (err: any) {
-      console.warn(`[vector_store] Embedding generation failed: ${err.message}`);
+    } catch (err) {
+      console.warn(`[vector_store] Embedding generation failed: ${errorMessage(err)}`);
       return null;
     }
   }
@@ -145,8 +150,8 @@ export async function embedText(text: string): Promise<number[] | null> {
   try {
     const output = await encoder(text, { pooling: 'mean', normalize: true });
     return Array.from(output.data as Float32Array);
-  } catch (err: any) {
-    console.warn(`[vector_store] Embedding generation failed: ${err.message}`);
+  } catch (err) {
+    console.warn(`[vector_store] Embedding generation failed: ${errorMessage(err)}`);
     return null;
   }
 }

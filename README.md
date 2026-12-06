@@ -152,6 +152,8 @@ npm run mcp                      # stdio
 MCP_TRANSPORT=sse npm run mcp    # SSE over HTTP on :8081 (MCP_PORT to change)
 ```
 
+SSE listens on 127.0.0.1 by default. To expose it (`MCP_HOST=0.0.0.0`), set `MCP_AUTH_TOKEN` too; clients then send `Authorization: Bearer <token>`.
+
 Claude Desktop (`claude_desktop_config.json`). Use the absolute path to your clone:
 
 ```json

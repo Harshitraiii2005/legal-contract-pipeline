@@ -1,6 +1,7 @@
 import { BaseAgent } from './base-agent';
+import { errorMessage } from '../utils/errors';
 import { RiskScorer } from './risk-scorer';
-import { ClauseExtract, ClauseRiskScore, RedlineEdit, ContractReviewState } from '../pipeline/state';
+import { ClauseExtract, ClauseRiskScore, ComplianceResult, RedlineEdit, ContractReviewState } from '../pipeline/state';
 import { REDLINE_PROMPT, RedlineResultSchema } from '../prompts/redline';
 import { REDLINE_SCORE_THRESHOLD } from '../constants';
 import { diffToChanges } from '../utils/text-diff';
@@ -34,7 +35,7 @@ export class Redliner extends BaseAgent {
       scoreMap.set(s.clause_id, s);
     }
 
-    const complianceMap = new Map<number, any>();
+    const complianceMap = new Map<number, ComplianceResult>();
     for (const c of compliance) {
       complianceMap.set(c.clause_id, c);
     }
@@ -55,7 +56,7 @@ export class Redliner extends BaseAgent {
   private async redlineAll(
     clauses: ClauseExtract[],
     scoreMap: Map<number, ClauseRiskScore>,
-    complianceMap: Map<number, any>,
+    complianceMap: Map<number, ComplianceResult>,
     representedParty: string
   ): Promise<RedlineEdit[]> {
     const tasks = clauses.map((c) => {
@@ -69,12 +70,12 @@ export class Redliner extends BaseAgent {
   private async redlineClause(
     clause: ClauseExtract,
     score: ClauseRiskScore,
-    compliance: any,
+    compliance: ComplianceResult | undefined,
     representedParty: string
   ): Promise<RedlineEdit> {
     let complianceIssues = '';
     if (compliance && !compliance.compliant && compliance.violations) {
-      const issues = compliance.violations.map((v: any) => v.description);
+      const issues = compliance.violations.map((v) => v.description);
       complianceIssues = issues.join('; ');
     }
 
@@ -111,8 +112,8 @@ export class Redliner extends BaseAgent {
         attorneyNote = result.attorney_note || attorneyNote;
         changes = result.changes;
         unverified = this.findUnverifiedChanges(changes, clause.text);
-      } catch (e: any) {
-        console.warn(`[redline_verification_retry_failed] Clause ID: ${clause.id}, Error: ${e.message}`);
+      } catch (e) {
+        console.warn(`[redline_verification_retry_failed] Clause ID: ${clause.id}, Error: ${errorMessage(e)}`);
       }
     }
 

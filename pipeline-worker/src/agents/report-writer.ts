@@ -1,5 +1,5 @@
 import { BaseAgent } from './base-agent';
-import { FinalReport, ContractReviewState } from '../pipeline/state';
+import { ClauseExtract, FinalReport, ContractReviewState } from '../pipeline/state';
 import { SUMMARY_PROMPT } from '../prompts/summary';
 
 const JSON_KEY_VALUE_PATTERN = /"\w+"\s*:\s*(?:"|\[|\{|-?\d)/g;
@@ -157,7 +157,7 @@ export class ReportWriter extends BaseAgent {
     const highSeverityClauses = scores.filter((s) => s.severity === 'high' || s.severity === 'critical');
     const highRiskCount = highSeverityClauses.length;
 
-    const clauseMap = new Map<number, any>();
+    const clauseMap = new Map<number, ClauseExtract>();
     for (const c of clauses) {
       clauseMap.set(c.id, c);
     }

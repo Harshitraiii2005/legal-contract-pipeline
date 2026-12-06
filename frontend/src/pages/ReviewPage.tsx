@@ -8,7 +8,7 @@ import { ComplianceViewer } from "../components/ComplianceViewer";
 import { ApprovalGate } from "../components/ApprovalGate";
 import { AuditTimeline } from "../components/AuditTimeline";
 import { NegotiationPanel } from "../components/NegotiationPanel";
-import { contractsApi } from "../api/client";
+import { contractsApi, errorStatus } from "../api/client";
 
 type Tab = "clauses" | "redlines" | "compliance" | "negotiate" | "approval" | "audit";
 
@@ -42,9 +42,9 @@ export default function ReviewPage() {
           ? await contractsApi.downloadRedline(id)
           : await contractsApi.downloadReport(id);
       downloadBlob(data, type === "redline" ? "redlined_contract.docx" : "risk_report.pdf");
-    } catch (e: any) {
+    } catch (e) {
       setDownloadError(
-        e.response?.status === 404
+        errorStatus(e) === 404
           ? `The ${type === "redline" ? "redlined document" : "risk report"} isn't ready yet.`
           : `Failed to download the ${type === "redline" ? "redlined document" : "risk report"}. Please try again.`
       );
@@ -226,20 +226,20 @@ export default function ReviewPage() {
           <div className="tab-content">
             {tab === "clauses" && (
               <ClauseTable
-                scores={review.risk_scores as any}
+                scores={review.risk_scores}
                 onSelectClause={(id) => { setActiveClause(id); setTab("redlines"); }}
               />
             )}
             {tab === "redlines" && (
               <DiffViewer
-                edits={review.redline_edits as any}
+                edits={review.redline_edits}
                 activeClauseId={activeClause}
               />
             )}
             {tab === "compliance" && (
               <ComplianceViewer
-                results={review.compliance_results as any}
-                edits={review.redline_edits as any}
+                results={review.compliance_results}
+                edits={review.redline_edits}
               />
             )}
             {tab === "approval" && (

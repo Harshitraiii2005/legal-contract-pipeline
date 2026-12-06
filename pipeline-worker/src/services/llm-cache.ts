@@ -28,13 +28,17 @@ function loadCache(): Record<string, string> {
   if (cache) return cache;
   try {
     fs.mkdirSync(path.dirname(CACHE_FILE), { recursive: true });
-  } catch (e) {}
+  } catch (e) {
+    console.warn(`[llm-cache] cannot create ${path.dirname(CACHE_FILE)}, cache will not persist:`, (e as Error).message);
+  }
   let loaded: Record<string, string> = {};
   try {
     if (fs.existsSync(CACHE_FILE)) {
       loaded = JSON.parse(fs.readFileSync(CACHE_FILE, 'utf8'));
     }
-  } catch (e) {}
+  } catch (e) {
+    console.warn(`[llm-cache] ignoring unreadable cache ${CACHE_FILE}:`, (e as Error).message);
+  }
   cache = loaded;
   return cache;
 }
@@ -46,9 +50,12 @@ function flushCache(): void {
     fs.writeFileSync(tmpFile, JSON.stringify(cache, null, 2), 'utf8');
     fs.renameSync(tmpFile, CACHE_FILE);
   } catch (e) {
+    console.warn(`[llm-cache] failed to persist ${CACHE_FILE}:`, (e as Error).message);
     try {
       fs.unlinkSync(tmpFile);
-    } catch (e2) {}
+    } catch {
+      // the temp file was never created
+    }
   }
 }
 

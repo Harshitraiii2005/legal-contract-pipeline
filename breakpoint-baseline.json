@@ -1,0 +1,83 @@
+{
+ "tool": "breakpoint",
+ "format": 1,
+ "findings": [
+  {
+   "fp": "d9a73b6cba233e4322e8",
+   "rule": "JS-KEY-INDEX",
+   "file": "frontend/src/components/ComplianceViewer.tsx",
+   "line": 124,
+   "msg": "Array index used as React key causes state bugs on reorder"
+  },
+  {
+   "fp": "e2994ab38ac3ce022f30",
+   "rule": "JS-KEY-INDEX",
+   "file": "frontend/src/components/ComplianceViewer.tsx",
+   "line": 140,
+   "msg": "Array index used as React key causes state bugs on reorder"
+  },
+  {
+   "fp": "47fd1c580f8b50b63757",
+   "rule": "JS-KEY-INDEX",
+   "file": "frontend/src/components/DiffViewer.tsx",
+   "line": 114,
+   "msg": "Array index used as React key causes state bugs on reorder"
+  },
+  {
+   "fp": "4291f2a432eaa0e54ca0",
+   "rule": "JS-KEY-INDEX",
+   "file": "frontend/src/pages/LandingPage.tsx",
+   "line": 178,
+   "msg": "Array index used as React key causes state bugs on reorder"
+  },
+  {
+   "fp": "6df6a13c46e4ae1925b8",
+   "rule": "JS-KEY-INDEX",
+   "file": "frontend/src/pages/LandingPage.tsx",
+   "line": 206,
+   "msg": "Array index used as React key causes state bugs on reorder"
+  },
+  {
+   "fp": "d94cd1926cac96a204bc",
+   "rule": "JS-KEY-INDEX",
+   "file": "frontend/src/pages/LandingPage.tsx",
+   "line": 238,
+   "msg": "Array index used as React key causes state bugs on reorder"
+  },
+  {
+   "fp": "8c7496d49ba83a5a7a5c",
+   "rule": "JS-KEY-INDEX",
+   "file": "frontend/src/pages/LandingPage.tsx",
+   "line": 283,
+   "msg": "Array index used as React key causes state bugs on reorder"
+  },
+  {
+   "fp": "b52cb9f5a67e99c8c79c",
+   "rule": "JS-KEY-INDEX",
+   "file": "frontend/src/pages/NegotiationArena.tsx",
+   "line": 45,
+   "msg": "Array index used as React key causes state bugs on reorder"
+  },
+  {
+   "fp": "5a13e6f20a8b5e966633",
+   "rule": "JS-KEY-INDEX",
+   "file": "frontend/src/pages/ReviewPage.tsx",
+   "line": 147,
+   "msg": "Array index used as React key causes state bugs on reorder"
+  },
+  {
+   "fp": "de61771ab4458e8c5dd1",
+   "rule": "API-UNUSED-ROUTE",
+   "file": "pipeline-worker/src/mcp-server.ts",
+   "line": 143,
+   "msg": "GET /sse is never called by the frontend"
+  },
+  {
+   "fp": "620a685c097161fcdf2a",
+   "rule": "API-UNUSED-ROUTE",
+   "file": "pipeline-worker/src/mcp-server.ts",
+   "line": 156,
+   "msg": "POST /message is never called by the frontend"
+  }
+ ]
+}

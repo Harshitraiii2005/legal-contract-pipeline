@@ -9,4 +9,5 @@ RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /gateway .
 FROM gcr.io/distroless/static-debian12:nonroot
 COPY --from=build /gateway /gateway
 EXPOSE 8000
+HEALTHCHECK --interval=15s --timeout=5s --start-period=10s CMD ["/gateway", "healthcheck"]
 ENTRYPOINT ["/gateway"]

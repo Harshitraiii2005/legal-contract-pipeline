@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "description": "Concord pipeline worker: contract review and negotiation agents",
   "main": "dist/index.js",
+  "engines": { "node": ">=22" },
   "scripts": {
     "build": "tsc",
     "start": "node dist/index.js",

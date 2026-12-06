@@ -1,4 +1,5 @@
 import Redis from 'ioredis';
+import { errorMessage } from './utils/errors';
 import crypto from 'crypto';
 import { config } from './config';
 import { pool, updateContractStatus, insertReview, writeAuditEvent } from './db';
@@ -128,8 +129,8 @@ async function processJob(job: {
     }
 
     console.log(`[worker] Successfully processed contract review for: ${job.contract_id}`);
-  } catch (err: any) {
-    console.error(`[worker] Failed to process contract ${job.contract_id}: ${err.message}`);
+  } catch (err) {
+    console.error(`[worker] Failed to process contract ${job.contract_id}: ${errorMessage(err)}`);
     // Update contract status to error
     await pool
       .query('UPDATE contracts SET status = $1, updated_at = NOW() WHERE id = $2', [
@@ -168,8 +169,8 @@ async function startWorker() {
     console.log(`[worker] Testing database connection to: ${dbHost}`);
     await pool.query('SELECT 1');
     console.log('[worker] Database connection OK');
-  } catch (err: any) {
-    console.error(`[worker] Database connection test FAILED: ${err.message}`);
+  } catch (err) {
+    console.error(`[worker] Database connection test FAILED: ${errorMessage(err)}`);
     console.error('[worker] Jobs will be picked up but every one will fail until this is fixed.');
   }
 
@@ -198,8 +199,8 @@ async function startWorker() {
       }
 
       await processJob(job);
-    } catch (err: any) {
-      console.error(`[worker] Error in worker processing loop: ${err.message}`);
+    } catch (err) {
+      console.error(`[worker] Error in worker processing loop: ${errorMessage(err)}`);
       // Sleep for a short duration to prevent infinite tight loop on persistent failures
       await new Promise((resolve) => setTimeout(resolve, 5000));
     }

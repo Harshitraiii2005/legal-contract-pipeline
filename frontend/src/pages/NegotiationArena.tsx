@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { contractsApi } from "../api/client";
+import { contractsApi, errorStatus } from "../api/client";
 import {
   negotiationsApi,
   streamNegotiation,
@@ -129,8 +129,8 @@ export default function NegotiationArena() {
       setRun(data);
       setRounds(data.rounds ?? []);
       setDecisions(Object.fromEntries(Object.entries(data.decisions ?? {}).map(([k, v]) => [Number(k), v])));
-    } catch (e: any) {
-      setError(e.response?.status === 404 ? "Negotiation not found." : "Could not load the negotiation.");
+    } catch (e) {
+      setError(errorStatus(e) === 404 ? "Negotiation not found." : "Could not load the negotiation.");
     }
   }, [id]);
 

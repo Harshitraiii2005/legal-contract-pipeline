@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { RedlineEdit } from "../api/client";
 
 interface Props {
@@ -140,45 +140,26 @@ interface HighlightedProps {
   side: "original" | "revised";
 }
 
-function HighlightedText({ text, changes, side }: HighlightedProps) {
-  let result = text;
-
-  // Escape HTML first to prevent any script injections or layout breakage
-  result = result
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
-
-  if (side === "original") {
-    changes.forEach((c) => {
-      const escapedOriginal = c.original
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;");
-      result = result.replace(
-        escapedOriginal,
-        `<mark class="mark--del">${escapedOriginal}</mark>`
-      );
-    });
-  } else {
-    changes.forEach((c) => {
-      if (c.replacement) {
-        const escapedReplacement = c.replacement
-          .replace(/&/g, "&amp;")
-          .replace(/</g, "&lt;")
-          .replace(/>/g, "&gt;");
-        result = result.replace(
-          escapedReplacement,
-          `<mark class="mark--ins">${escapedReplacement}</mark>`
-        );
-      }
-    });
+export function HighlightedText({ text, changes, side }: HighlightedProps) {
+  // Mark the first occurrence of each changed phrase. Built as React nodes, so
+  // clause text is never parsed as HTML.
+  const cls = side === "original" ? "mark--del" : "mark--ins";
+  const spans: [number, number][] = [];
+  for (const c of changes) {
+    const phrase = side === "original" ? c.original : c.replacement;
+    const at = phrase ? text.indexOf(phrase) : -1;
+    if (at >= 0 && !spans.some(([s, e]) => at < e && at + phrase.length > s)) {
+      spans.push([at, at + phrase.length]);
+    }
   }
+  spans.sort((a, b) => a[0] - b[0]);
 
-  return (
-    <pre
-      className="diff-text"
-      dangerouslySetInnerHTML={{ __html: result }}
-    />
-  );
+  const parts: ReactNode[] = [];
+  let pos = 0;
+  for (const [s, e] of spans) {
+    parts.push(text.slice(pos, s), <mark key={s} className={cls}>{text.slice(s, e)}</mark>);
+    pos = e;
+  }
+  parts.push(text.slice(pos));
+  return <pre className="diff-text">{parts}</pre>;
 }

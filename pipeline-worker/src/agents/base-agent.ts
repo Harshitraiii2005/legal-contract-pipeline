@@ -1,4 +1,5 @@
 import { generateText, generateObject, type LanguageModelUsage } from 'ai';
+import { errorMessage } from '../utils/errors';
 import type { ZodTypeAny, z } from 'zod';
 import { SHARED_SYSTEM_PROMPT } from '../prompts/shared';
 import { hashPrompt, getCachedResponse, setCachedResponse } from '../services/llm-cache';
@@ -44,7 +45,7 @@ export abstract class BaseAgent {
     this.onLlmCall?.(rec);
   }
 
-  abstract execute(state: any): Promise<any>;
+  abstract execute(state: unknown): Promise<unknown>;
 
   protected systemPrompt(): string {
     return SHARED_SYSTEM_PROMPT;
@@ -76,7 +77,7 @@ export abstract class BaseAgent {
     }
 
     // Call OpenAI with retries via the Vercel AI SDK
-    let lastError: any;
+    let lastError: unknown;
     for (let attempt = 1; attempt <= 5; attempt++) {
       const started = Date.now();
       try {
@@ -122,7 +123,7 @@ export abstract class BaseAgent {
     const finalMaxTokens = this.safeMaxTokens(sysPrompt, userPrompt, options?.maxTokens);
 
     let prompt = userPrompt;
-    let lastError: any;
+    let lastError: unknown;
 
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
       const promptHash = hashPrompt(['object', this.llm.modelId, sysPrompt, prompt, temperature, finalMaxTokens]);
@@ -145,16 +146,16 @@ export abstract class BaseAgent {
         this.logCall(started, usage, true);
         setCachedResponse(promptHash, JSON.stringify(object));
         return object as z.infer<T>;
-      } catch (err: any) {
+      } catch (err) {
         this.logCall(started, undefined, false);
         lastError = err;
         console.warn(
-          `[llm_object_validation_failed_retrying] Agent: ${this.agentName}, Attempt: ${attempt + 1}, Error: ${err.message}`
+          `[llm_object_validation_failed_retrying] Agent: ${this.agentName}, Attempt: ${attempt + 1}, Error: ${errorMessage(err)}`
         );
         prompt =
           userPrompt +
           `\n\nCRITICAL: Your previous response did not match the required output schema. ` +
-          `Error: ${err.message}. Return output that matches the schema exactly.`;
+          `Error: ${errorMessage(err)}. Return output that matches the schema exactly.`;
       }
     }
 

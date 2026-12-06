@@ -3,10 +3,12 @@ package main
 import (
 	"context"
 	"log"
+	"net/http"
 	"os"
 	"os/signal"
 	"strings"
 	"syscall"
+	"time"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/fiber/v2/middleware/compress"
@@ -28,6 +30,17 @@ func main() {
 	godotenv.Load(".env")
 
 	cfg := config.Load()
+
+	// `gateway healthcheck`: the distroless image has no shell or curl, so the
+	// Docker HEALTHCHECK runs the binary itself.
+	if len(os.Args) > 1 && os.Args[1] == "healthcheck" {
+		client := http.Client{Timeout: 3 * time.Second}
+		resp, err := client.Get("http://127.0.0.1:" + cfg.Port + "/health")
+		if err != nil || resp.StatusCode != http.StatusOK {
+			os.Exit(1)
+		}
+		os.Exit(0)
+	}
 	log.Printf("[main] Starting Concord API Gateway (env=%s, debug=%v)", cfg.Env, cfg.Debug)
 
 	// ── Database ──────────────────────────────────────────────────────
