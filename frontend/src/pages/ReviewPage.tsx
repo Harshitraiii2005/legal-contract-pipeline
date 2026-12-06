@@ -7,9 +7,10 @@ import { DiffViewer } from "../components/DiffViewer";
 import { ComplianceViewer } from "../components/ComplianceViewer";
 import { ApprovalGate } from "../components/ApprovalGate";
 import { AuditTimeline } from "../components/AuditTimeline";
+import { NegotiationPanel } from "../components/NegotiationPanel";
 import { contractsApi } from "../api/client";
 
-type Tab = "clauses" | "redlines" | "compliance" | "approval" | "audit";
+type Tab = "clauses" | "redlines" | "compliance" | "negotiate" | "approval" | "audit";
 
 function downloadBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
@@ -202,7 +203,7 @@ export default function ReviewPage() {
         <>
           {/* Tabs */}
           <nav className="tab-nav">
-            {(["clauses", "redlines", "compliance", "approval", "audit"] as Tab[]).map((t) => {
+            {(["clauses", "redlines", "compliance", "negotiate", "approval", "audit"] as Tab[]).map((t) => {
               const showBadge = 
                 (t === "approval" && contract.status === "awaiting_approval") || 
                 (t === "compliance" && countViolations() > 0);
@@ -213,7 +214,7 @@ export default function ReviewPage() {
                   className={`tab-nav__item ${tab === t ? "tab-nav__item--active" : ""}`}
                   onClick={() => setTab(t)}
                 >
-                  {t === "redlines" ? "Suggested Redlines" : t.charAt(0).toUpperCase() + t.slice(1)}
+                  {t === "redlines" ? "Suggested Redlines" : t === "negotiate" ? "Negotiation" : t.charAt(0).toUpperCase() + t.slice(1)}
                   {showBadge && (
                     <span className="tab-nav__badge" style={{ backgroundColor: t === "compliance" ? "var(--color-critical)" : "var(--color-accent)" }} />
                   )}
@@ -251,6 +252,7 @@ export default function ReviewPage() {
                 loading={loading}
               />
             )}
+            {tab === "negotiate" && <NegotiationPanel contractId={contract.id} />}
             {tab === "audit" && <AuditTimeline events={auditEvents} />}
           </div>
         </>

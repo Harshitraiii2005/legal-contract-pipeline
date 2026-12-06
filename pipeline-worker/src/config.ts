@@ -28,6 +28,9 @@ export const config = {
   s3Endpoint: process.env.S3_ENDPOINT || '',
   s3AccessKeyId: process.env.S3_ACCESS_KEY_ID || '',
   s3SecretAccessKey: process.env.S3_SECRET_ACCESS_KEY || '',
+  // Hard caps per negotiation run; the run stops (keeping what it has) once hit.
+  negotiationMaxCostUsd: parseFloat(process.env.NEGOTIATION_MAX_COST_USD || '1'),
+  negotiationMaxTokens: parseInt(process.env.NEGOTIATION_MAX_TOKENS || '300000', 10),
   smtpHost: process.env.SMTP_HOST || 'smtp.gmail.com',
   smtpPort: parseInt(process.env.SMTP_PORT || '587', 10),
   smtpUser: process.env.SMTP_USER || '',

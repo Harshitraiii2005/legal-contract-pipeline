@@ -1,9 +1,11 @@
 package main
 
 import (
+	"context"
 	"log"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 
 	"github.com/gofiber/fiber/v2"
@@ -33,6 +35,9 @@ func main() {
 		log.Fatalf("[main] Database connection failed: %v", err)
 	}
 	defer db.Close()
+	if err := db.Migrate(context.Background(), db.Pool); err != nil {
+		log.Fatalf("[main] Database migration failed: %v", err)
+	}
 
 	// ── Redis Queue ───────────────────────────────────────────────────
 	queue, err := services.NewQueue(cfg)
@@ -59,7 +64,10 @@ func main() {
 	// Middleware
 	app.Use(recover.New())
 	app.Use(logger.New(logger.Config{Format: "${time} ${status} ${method} ${path} ${latency}\n"}))
-	app.Use(compress.New())
+	// SSE streams must not be buffered by the compressor.
+	app.Use(compress.New(compress.Config{
+		Next: func(c *fiber.Ctx) bool { return strings.HasSuffix(c.Path(), "/events") },
+	}))
 	app.Use(cors.New(cors.Config{
 		AllowOrigins:     joinOrigins(cfg.CORSOrigins),
 		AllowCredentials: true,
@@ -75,6 +83,7 @@ func main() {
 	// ── Handlers ──────────────────────────────────────────────────────
 	contractHandler := handlers.NewContractHandler(cfg, storage, queue)
 	reviewHandler := handlers.NewReviewHandler(cfg)
+	negotiationHandler := handlers.NewNegotiationHandler(queue)
 
 	// ── Routes ────────────────────────────────────────────────────────
 	// No login — but not fully open either. Every request carries an
@@ -97,6 +106,15 @@ func main() {
 	reviews.Get("/:contract_id", reviewHandler.GetReview)
 	reviews.Post("/:contract_id/approve", reviewHandler.SubmitApproval)
 	reviews.Get("/:contract_id/audit", reviewHandler.GetAuditTrail)
+
+	// Negotiations (Phase 2)
+	negotiations := api.Group("/negotiations")
+	negotiations.Post("/", negotiationHandler.Create)
+	negotiations.Get("/", negotiationHandler.List)
+	negotiations.Get("/:id", negotiationHandler.Get)
+	negotiations.Get("/:id/events", negotiationHandler.Events)
+	negotiations.Post("/:id/decisions", negotiationHandler.Decide)
+	api.Get("/playbook", negotiationHandler.Playbook)
 
 	// ── Graceful Shutdown ─────────────────────────────────────────────
 	quit := make(chan os.Signal, 1)

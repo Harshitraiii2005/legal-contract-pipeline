@@ -41,3 +41,24 @@ export function logLlmCall(rec: LlmCallRecord): LlmCallRecord {
   console.log(JSON.stringify({ event: 'llm_call', ...rec }));
   return rec;
 }
+
+// Hard cap on what one job may spend. Agents report each call through
+// BaseAgent.onLlmCall; callers check exceeded() before starting the next
+// call, so a job overshoots by at most one call. Cached calls cost nothing.
+// Unknown-price models only count tokens.
+export class Budget {
+  costUsd = 0;
+  tokens = 0;
+  constructor(readonly maxUsd: number, readonly maxTokens: number) {}
+  record = (rec: LlmCallRecord) => {
+    if (rec.cached) return;
+    this.tokens += rec.input_tokens + rec.output_tokens;
+    this.costUsd += rec.cost_usd ?? 0;
+  };
+  exceeded(): boolean {
+    return this.costUsd >= this.maxUsd || this.tokens >= this.maxTokens;
+  }
+  spent() {
+    return { cost_usd: Math.round(this.costUsd * 1e6) / 1e6, tokens: this.tokens };
+  }
+}

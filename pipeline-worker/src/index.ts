@@ -7,6 +7,7 @@ import { buildRedlinedDocx } from './services/docx-builder';
 import { buildRiskPdf } from './services/pdf-exporter';
 import * as storage from './services/storage';
 import { ContractReviewState } from './pipeline/state';
+import { runNegotiationJob } from './negotiation/job';
 import express from 'express';
 
 const app = express();
@@ -18,6 +19,7 @@ app.listen(port, () => console.log(`[worker] health check listening on ${port}`)
 export { ConcordSDK, SDKOptions } from './sdk';
 
 const QUEUE_NAME = 'pipeline:jobs';
+const NEGOTIATION_QUEUE = 'negotiation:jobs';
 
 async function processJob(job: {
   contract_id: string;
@@ -152,6 +154,10 @@ async function startWorker() {
     console.error(`[worker] Redis error: ${err.message}`);
   });
 
+  // BLPOP holds its connection, so progress events go out on a second one.
+  const publisher = redis.duplicate();
+  const publish = (runId: string, event: object) => publisher.publish(`negotiation:${runId}`, JSON.stringify(event));
+
   // Prove the DB connection works (and log which host it's actually using,
   // password redacted) before waiting on jobs — every prior failure here
   // only surfaced once a job was already picked up and processing had
@@ -170,12 +176,21 @@ async function startWorker() {
   // Main processing loop
   while (true) {
     try {
-      console.log(`[worker] Waiting for job on queue: ${QUEUE_NAME}...`);
-      const result = await redis.blpop(QUEUE_NAME, 0);
+      console.log(`[worker] Waiting for jobs on ${QUEUE_NAME}, ${NEGOTIATION_QUEUE}...`);
+      const result = await redis.blpop(QUEUE_NAME, NEGOTIATION_QUEUE, 0);
       if (!result) continue;
 
-      const [, payloadStr] = result;
+      const [queue, payloadStr] = result;
       const job = JSON.parse(payloadStr);
+
+      if (queue === NEGOTIATION_QUEUE) {
+        if (typeof job.run_id !== 'string') {
+          console.warn('[worker] Received malformed negotiation job, skipping:', payloadStr);
+          continue;
+        }
+        await runNegotiationJob(job.run_id, publish);
+        continue;
+      }
 
       if (!job.contract_id || !job.contract_text) {
         console.warn('[worker] Received malformed job payload, skipping:', payloadStr);

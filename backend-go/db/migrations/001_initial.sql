@@ -1,7 +1,6 @@
--- Schema for backend-go. Run this once against a fresh database before the
--- first deploy (e.g. `psql "$DATABASE_URL" -f schema.sql`, or paste into
--- Render's Postgres "Connect" > psql shell). Safe to re-run against a
--- database this was already applied to — every statement is idempotent.
+-- Initial schema (formerly backend-go/schema.sql). Applied automatically by
+-- db.Migrate on gateway startup. Every statement is idempotent, so databases
+-- that had schema.sql applied by hand before migrations existed are fine.
 --
 -- All of this app's tables live in the "lexai" schema, not "public".
 -- DATABASE_URL may point at a Postgres instance shared with a completely

@@ -20,20 +20,20 @@ x-backend-deps: &backend-deps
 
 services:
   postgres:
-    image: postgres:16-alpine
+    # Postgres 16 with pgvector (playbook embeddings). The gateway applies
+    # backend-go/db/migrations on startup.
+    image: pgvector/pgvector:pg16
     environment:
       POSTGRES_USER: legal
       POSTGRES_PASSWORD: legal
       POSTGRES_DB: legaldb
     volumes:
       - pgdata:/var/lib/postgresql/data
-      # Runs once, on first start with an empty volume.
-      - ./backend-go/schema.sql:/docker-entrypoint-initdb.d/001_schema.sql:ro
     # Host port only matters for running services outside compose.
     ports: ["${POSTGRES_PORT:-5432}:5432"]
     healthcheck:
       # TCP, not the socket: the init-time server only listens on the socket,
-      # so this stays unhealthy until schema.sql has been applied.
+      # so this stays unhealthy until initdb has finished.
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U legal -d legaldb"]
       interval: 2s
       retries: 30
@@ -91,6 +91,8 @@ services:
       AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
       AWS_SESSION_TOKEN: ${AWS_SESSION_TOKEN:-}
       PINECONE_API_KEY: ${PINECONE_API_KEY:-}
+      NEGOTIATION_MAX_COST_USD: ${NEGOTIATION_MAX_COST_USD:-1}
+      NEGOTIATION_MAX_TOKENS: ${NEGOTIATION_MAX_TOKENS:-300000}
     depends_on: *backend-deps
     restart: unless-stopped
 

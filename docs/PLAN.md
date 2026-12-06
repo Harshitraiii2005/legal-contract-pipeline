@@ -28,7 +28,7 @@ Each phase ends with green builds and tests, one commit, and a stop for review.
 - Delete the Python `backend/`, `evals/run_evals.py`, `runner.txt` and the committed build outputs and data. Rewrite the `Makefile` around compose.
 - Add `src/llm/`: an `LLMProvider` interface with OpenAI and Bedrock (Claude) implementations, chosen by `LLM_PROVIDER`. A per-call JSON log line records provider, model, tokens, latency and estimated USD.
 - Replace local storage with S3 (`@aws-sdk/client-s3`, `aws-sdk-go-v2`). MinIO runs locally through `S3_ENDPOINT`. S3 credentials are separate (`S3_ACCESS_KEY_ID`) so local MinIO and real Bedrock credentials don't collide.
-- Add `docker-compose.yml` with Postgres (schema loaded at init), Redis, MinIO plus a bucket-init container, gateway, worker and frontend.
+- Add `docker-compose.yml` with Postgres (schema loaded at init, replaced by migrations in Phase 2), Redis, MinIO plus a bucket-init container, gateway, worker and frontend.
 - Rewrite the README: an accurate Mermaid diagram, quickstart, relative paths, the disclaimer, and placeholders for the demo GIF and live link. Add a "Not legal advice" line to the UI footer.
 - Tests: worker tests use the stdlib `node:test` runner (`*.test.ts`); Go uses `go test`. Each S3 test runs against an in-process fake S3 server.
 
@@ -36,9 +36,9 @@ Each phase ends with green builds and tests, one commit, and a stop for review.
 
 - `pipeline-worker/src/negotiation/` contains the `OurCounsel`, `CounterpartyCounsel` and `Mediator` agents, all on `BaseAgent`, so they share the provider, cache and cost log.
 - A typed `NegotiationState` state machine runs N rounds (default 3) per clause. Each clause records its proposals, concessions, a leverage score, and a status (agreed, contested or deadlocked). The run stops early when every clause is settled, or at a hard token or USD cap (cost is summed from the Phase 1 log records).
-- Every claim carries the clause id, the character offsets of the exact source text, and a confidence score. Below a confidence threshold, the agent abstains and the clause is marked "needs human". This also applies to the existing scorer and redliner outputs.
-- Persistence: add an embedded SQL migration runner to `backend-go` (`migrations/NNN_*.sql`, with a `schema_migrations` table). `schema.sql` becomes `001`. New tables: `negotiation_runs`, `negotiation_rounds`, `playbook_rules`.
-- API: `POST /negotiations`, `GET /negotiations/:id`, and `GET /negotiations/:id/events` (SSE). The worker publishes progress to Redis pub/sub, and the gateway relays it.
+- Every claim carries the clause id, the character offsets of the exact source text, and a confidence score. Below a confidence threshold, the agent abstains and the clause is marked "needs human". **Deferred to Phase 4:** doing the same for the existing scorer and redliner. It changes their output schemas, which invalidates the committed eval cache, so it belongs with the eval rework, where the new outputs get a baseline.
+- Persistence: an embedded SQL migration runner in `backend-go/db` (`db/migrations/NNN_*.sql`, a `schema_migrations` table, and an advisory lock so replicas take turns). `schema.sql` became `001_initial.sql`. New tables: `negotiation_runs`, `negotiation_rounds`, `negotiation_decisions`, `playbook_rules`.
+- API: create, list and get runs, `GET /negotiations/:id/events` (SSE), decisions, and the playbook. The worker publishes progress to Redis pub/sub, and the gateway relays it. The browser reads the stream with `fetch`, because `EventSource` can't send the session header.
 - Playbook: rules live in Postgres, with embeddings in pgvector (available on RDS) from the existing local MiniLM encoder. This avoids a Pinecone dependency for local runs. Accepting or rejecting a redline adjusts a rule's weight by a fixed step, and the change is logged to `audit_logs`.
 - Frontend: a Negotiation Arena page with a side-by-side redline battle, a round timeline, a leverage meter, and accept and reject controls.
 
@@ -75,3 +75,4 @@ Each phase ends with green builds and tests, one commit, and a stop for review.
 1. Rotate the leaked credentials. Purge them from history or not.
 2. Keep the name "Concord" given the existing company, or pick another.
 3. Render: after Phase 1, the deployed services need `S3_*` environment variables (any S3-compatible bucket), or uploads fail. Alternatively, freeze Render until Phase 5.
+4. Render, after Phase 2: the gateway now runs migrations at startup, and `002` runs `CREATE EXTENSION vector`. Render Postgres supports pgvector, but if the extension can't be created, the gateway refuses to start.

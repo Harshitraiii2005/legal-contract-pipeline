@@ -3,7 +3,7 @@ import { config } from './config';
 import crypto from 'crypto';
 
 // This app's tables live in the "lexai" schema, not "public" — see
-// backend-go/schema.sql for why (DATABASE_URL may point at a Postgres
+// backend-go/db/migrations/001_initial.sql for why (DATABASE_URL may point at a Postgres
 // instance shared with an unrelated app). "contracts"/"reviews" below
 // resolve into "lexai" without being schema-qualified; audit.audit_logs
 // stays explicitly schema-qualified (see writeAuditEvent below) and is

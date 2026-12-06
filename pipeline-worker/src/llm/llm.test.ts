@@ -6,7 +6,7 @@ import { MockLanguageModelV4 } from 'ai/test';
 import { z } from 'zod';
 import { config } from '../config';
 import { createLLMProvider, type LLMProvider } from './provider';
-import { estimateCostUsd } from './cost';
+import { estimateCostUsd, Budget, type LlmCallRecord } from './cost';
 
 // Keep test calls out of the committed eval cache.
 process.env.LLM_CACHE_FILE = path.join(os.tmpdir(), `concord-llm-cache-${process.pid}.json`);
@@ -78,4 +78,21 @@ test('BaseAgent logs tokens, latency and cost for every call', async () => {
   assert.ok(record.latency_ms >= 0);
   // OpenAI gets temperature; the request carried it through.
   assert.equal(mock.doGenerateCalls[0].temperature, 0);
+});
+
+test('Budget sums tokens and cost, ignores cache hits, trips at either cap', () => {
+  const call = (input: number, output: number, cost: number | null, cached = false): LlmCallRecord => ({
+    agent: 'a', provider: 'openai', model: 'm', input_tokens: input, output_tokens: output, latency_ms: 1, cost_usd: cost, cached, ok: true,
+  });
+  const byCost = new Budget(0.5, 1_000_000);
+  byCost.record(call(100, 50, 0.3));
+  byCost.record(call(100, 50, 0, true));
+  assert.deepEqual(byCost.spent(), { cost_usd: 0.3, tokens: 150 });
+  assert.equal(byCost.exceeded(), false);
+  byCost.record(call(10, 10, 0.2));
+  assert.equal(byCost.exceeded(), true);
+
+  const byTokens = new Budget(100, 1000);
+  byTokens.record(call(900, 100, null)); // unknown price still counts tokens
+  assert.equal(byTokens.exceeded(), true);
 });

@@ -3,7 +3,7 @@ import type { ZodTypeAny, z } from 'zod';
 import { SHARED_SYSTEM_PROMPT } from '../prompts/shared';
 import { hashPrompt, getCachedResponse, setCachedResponse } from '../services/llm-cache';
 import { createLLMProvider, type LLMProvider } from '../llm/provider';
-import { estimateCostUsd, logLlmCall } from '../llm/cost';
+import { estimateCostUsd, logLlmCall, type LlmCallRecord } from '../llm/cost';
 
 // The smallest context window among supported models (gpt-4o, 128K). Used
 // only as a backstop so a request can't ask for more output than fits
@@ -14,6 +14,8 @@ export abstract class BaseAgent {
   abstract readonly agentName: string;
   protected maxTokens: number = 4096;
   protected llm: LLMProvider;
+  // Called with every logged call (e.g. Budget.record for a spend cap).
+  onLlmCall?: (rec: LlmCallRecord) => void;
 
   constructor(llm: LLMProvider = createLLMProvider()) {
     this.llm = llm;
@@ -28,7 +30,7 @@ export abstract class BaseAgent {
   private logCall(started: number, usage: LanguageModelUsage | undefined, ok: boolean, cached = false) {
     const input = usage?.inputTokens ?? 0;
     const output = usage?.outputTokens ?? 0;
-    logLlmCall({
+    const rec = logLlmCall({
       agent: this.agentName,
       provider: this.llm.name,
       model: this.llm.modelId,
@@ -39,6 +41,7 @@ export abstract class BaseAgent {
       cached,
       ok,
     });
+    this.onLlmCall?.(rec);
   }
 
   abstract execute(state: any): Promise<any>;

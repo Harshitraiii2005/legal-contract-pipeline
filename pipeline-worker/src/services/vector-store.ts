@@ -3,9 +3,11 @@ import { config } from '../config';
 import crypto from 'crypto';
 
 let pipeline: any = null;
+let encoderUnavailable = false;
 
 async function getEncoder() {
   if (pipeline) return pipeline;
+  if (encoderUnavailable) return null; // don't retry a failed model download on every call
   try {
     // Dynamically import @xenova/transformers to keep it optional
     const { pipeline: loadPipeline } = await (import('@xenova/transformers') as any);
@@ -13,6 +15,7 @@ async function getEncoder() {
     return pipeline;
   } catch (err) {
     console.warn('[vector_store] Failed to load @xenova/transformers, RAG embeddings will be mocked.');
+    encoderUnavailable = true;
     return null;
   }
 }
@@ -132,3 +135,18 @@ export class VectorStoreService {
   }
 }
 export const vectorStoreService = new VectorStoreService();
+
+// A real MiniLM embedding (384-dim, normalized) or null. Unlike the private
+// embed() above, never returns a random vector: pgvector callers must fall
+// back to exact matching instead of ranking by noise.
+export async function embedText(text: string): Promise<number[] | null> {
+  const encoder = await getEncoder();
+  if (!encoder) return null;
+  try {
+    const output = await encoder(text, { pooling: 'mean', normalize: true });
+    return Array.from(output.data as Float32Array);
+  } catch (err: any) {
+    console.warn(`[vector_store] Embedding generation failed: ${err.message}`);
+    return null;
+  }
+}
