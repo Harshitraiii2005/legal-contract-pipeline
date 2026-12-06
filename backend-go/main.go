@@ -13,11 +13,11 @@ import (
 	"github.com/gofiber/fiber/v2/middleware/recover"
 	"github.com/joho/godotenv"
 
-	"github.com/lexai/backend-go/config"
-	"github.com/lexai/backend-go/db"
-	"github.com/lexai/backend-go/handlers"
-	"github.com/lexai/backend-go/middleware"
-	"github.com/lexai/backend-go/services"
+	"github.com/concord/backend-go/config"
+	"github.com/concord/backend-go/db"
+	"github.com/concord/backend-go/handlers"
+	"github.com/concord/backend-go/middleware"
+	"github.com/concord/backend-go/services"
 )
 
 func main() {
@@ -26,7 +26,7 @@ func main() {
 	godotenv.Load(".env")
 
 	cfg := config.Load()
-	log.Printf("[main] Starting LexAI API Gateway (env=%s, debug=%v)", cfg.Env, cfg.Debug)
+	log.Printf("[main] Starting Concord API Gateway (env=%s, debug=%v)", cfg.Env, cfg.Debug)
 
 	// ── Database ──────────────────────────────────────────────────────
 	if err := db.Connect(cfg); err != nil {
@@ -45,7 +45,10 @@ func main() {
 	}
 
 	// ── Storage ───────────────────────────────────────────────────────
-	storage := services.NewStorage(cfg)
+	storage, err := services.NewStorage(cfg)
+	if err != nil {
+		log.Fatalf("[main] Storage init failed: %v", err)
+	}
 
 	// ── Fiber App ─────────────────────────────────────────────────────
 	app := fiber.New(fiber.Config{

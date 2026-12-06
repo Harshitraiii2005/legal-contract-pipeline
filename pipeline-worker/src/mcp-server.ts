@@ -5,16 +5,16 @@ import {
   CallToolRequestSchema,
   ListToolsRequestSchema,
 } from '@modelcontextprotocol/sdk/types.js';
-import { LexAIPipelineSDK } from './sdk';
+import { ConcordSDK } from './sdk';
 import express from 'express';
 
-// Initialize LexAI SDK
-const sdk = new LexAIPipelineSDK();
+// Initialize the Concord SDK
+const sdk = new ConcordSDK();
 
 // Create MCP Server
 const server = new Server(
   {
-    name: 'lexai-pipeline-server',
+    name: 'concord',
     version: '1.0.0',
   },
   {
@@ -149,14 +149,14 @@ async function startServer() {
     const host = process.env.MCP_HOST || '0.0.0.0';
 
     app.listen(port, host, () => {
-      console.log(`[MCP Server] LexAI Pipeline MCP Server running on SSE: http://${host}:${port}`);
+      console.log(`[MCP Server] Concord MCP Server running on SSE: http://${host}:${port}`);
       console.log(`[MCP Server] GET /sse to connect, POST /message?sessionId=<id> to send messages`);
     });
   } else {
     // Default to stdio
     const transport = new StdioServerTransport();
     await server.connect(transport);
-    console.error('[MCP Server] LexAI Pipeline MCP Server running on stdio');
+    console.error('[MCP Server] Concord MCP Server running on stdio');
   }
 }
 

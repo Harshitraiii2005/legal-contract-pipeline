@@ -9,7 +9,8 @@ import crypto from 'crypto';
 // prompt text (e.g. a code-side schema change).
 export const CACHE_SCHEMA_VERSION = '3';
 
-const CACHE_FILE = path.join(__dirname, '../../../evals/.llm_cache_node.json');
+const CACHE_FILE =
+  process.env.LLM_CACHE_FILE || path.join(__dirname, '../../../evals/.llm_cache_node.json');
 
 // Loaded once per process and kept in memory. Previously every call read
 // the whole file, mutated it, and rewrote it — under concurrent agent

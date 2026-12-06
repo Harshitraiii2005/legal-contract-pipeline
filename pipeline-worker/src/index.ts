@@ -5,7 +5,7 @@ import { pool, updateContractStatus, insertReview, writeAuditEvent } from './db'
 import { orchestrator } from './pipeline/orchestrator';
 import { buildRedlinedDocx } from './services/docx-builder';
 import { buildRiskPdf } from './services/pdf-exporter';
-import * as local_storage from './services/local-storage';
+import * as storage from './services/storage';
 import { ContractReviewState } from './pipeline/state';
 import express from 'express';
 
@@ -15,7 +15,7 @@ app.get('/health', (_req, res) => res.status(200).send('worker alive'));
 const port = process.env.PORT || 3000;
 app.listen(port, () => console.log(`[worker] health check listening on ${port}`));
 
-export { LexAIPipelineSDK, SDKOptions } from './sdk';
+export { ConcordSDK, SDKOptions } from './sdk';
 
 const QUEUE_NAME = 'pipeline:jobs';
 
@@ -65,12 +65,16 @@ async function processJob(job: {
 
     const pdfBytes = await buildRiskPdf(report, finalState.clauses || []);
 
-    // 5. Save artifacts to local storage
+    // 5. Save artifacts to object storage (S3 / MinIO)
     const docxKey = `outputs/${job.contract_id}/redlined.docx`;
     const pdfKey = `outputs/${job.contract_id}/risk_report.pdf`;
 
-    await local_storage.put(docxBytes, docxKey);
-    await local_storage.put(pdfBytes, pdfKey);
+    await storage.put(
+      docxBytes,
+      docxKey,
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+    );
+    await storage.put(pdfBytes, pdfKey, 'application/pdf');
 
     // 6. Insert review record into PostgreSQL
     const reviewId = await insertReview({
@@ -157,7 +161,7 @@ async function startWorker() {
     const dbHost = new URL(config.databaseUrl).host;
     console.log(`[worker] Testing database connection to: ${dbHost}`);
     await pool.query('SELECT 1');
-    console.log('[worker] Database connection OK (lexai schema reachable)');
+    console.log('[worker] Database connection OK');
   } catch (err: any) {
     console.error(`[worker] Database connection test FAILED: ${err.message}`);
     console.error('[worker] Jobs will be picked up but every one will fail until this is fixed.');

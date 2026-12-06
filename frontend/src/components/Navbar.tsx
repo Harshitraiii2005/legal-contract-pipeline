@@ -39,7 +39,7 @@ export function Navbar() {
               </defs>
             </svg>
           </span>
-          <span className="navbar__name">LexAI</span>
+          <span className="navbar__name">Concord</span>
           <span className="navbar__badge-pill">Pipeline</span>
         </Link>
 

@@ -1522,3 +1522,22 @@ a:hover {
   border-radius: var(--radius);
   background: rgba(255, 255, 255, 0.005);
 }
+
+/* Shown on every route, including the app pages where AI output appears. */
+.disclaimer {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 50;
+  margin: 0;
+  padding: 6px 12px;
+  font-size: 0.75rem;
+  text-align: center;
+  color: var(--color-text-muted);
+  background: var(--color-bg);
+  border-top: 1px solid var(--color-border);
+}
+body {
+  padding-bottom: 32px;
+}

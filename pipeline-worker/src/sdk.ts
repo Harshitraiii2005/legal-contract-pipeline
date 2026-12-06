@@ -7,7 +7,7 @@ export interface SDKOptions {
   openaiModel?: string;
 }
 
-export class LexAIPipelineSDK {
+export class ConcordSDK {
   private orchestrator: Orchestrator;
 
   constructor(options?: SDKOptions) {

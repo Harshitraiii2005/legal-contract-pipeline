@@ -1,25 +1,44 @@
-import { createOpenAI } from '@ai-sdk/openai';
-import { generateText, generateObject } from 'ai';
+import { generateText, generateObject, type LanguageModelUsage } from 'ai';
 import type { ZodTypeAny, z } from 'zod';
-import { config } from '../config';
 import { SHARED_SYSTEM_PROMPT } from '../prompts/shared';
 import { hashPrompt, getCachedResponse, setCachedResponse } from '../services/llm-cache';
+import { createLLMProvider, type LLMProvider } from '../llm/provider';
+import { estimateCostUsd, logLlmCall } from '../llm/cost';
 
-// gpt-4o's context window. Used only as a backstop so a request can't ask
-// for more output than fits alongside its input — OpenAI's rate limits are
-// account-tier-based, not a fixed per-model number like Groq's, so there's
-// no equivalent fixed budget to size against.
+// The smallest context window among supported models (gpt-4o, 128K). Used
+// only as a backstop so a request can't ask for more output than fits
+// alongside its input.
 const CONTEXT_WINDOW_TOKENS = 128_000;
 
 export abstract class BaseAgent {
   abstract readonly agentName: string;
-  protected model: string;
   protected maxTokens: number = 4096;
-  protected llmProvider: ReturnType<typeof createOpenAI>;
+  protected llm: LLMProvider;
 
-  constructor() {
-    this.model = config.openaiModel;
-    this.llmProvider = createOpenAI({ apiKey: config.openaiApiKey });
+  constructor(llm: LLMProvider = createLLMProvider()) {
+    this.llm = llm;
+  }
+
+  // Claude on Bedrock rejects sampling params (the provider drops them with a
+  // warning per call); only send temperature where it's honoured.
+  private temperatureFor(temperature: number): number | undefined {
+    return this.llm.name === 'openai' ? temperature : undefined;
+  }
+
+  private logCall(started: number, usage: LanguageModelUsage | undefined, ok: boolean, cached = false) {
+    const input = usage?.inputTokens ?? 0;
+    const output = usage?.outputTokens ?? 0;
+    logLlmCall({
+      agent: this.agentName,
+      provider: this.llm.name,
+      model: this.llm.modelId,
+      input_tokens: input,
+      output_tokens: output,
+      latency_ms: Date.now() - started,
+      cost_usd: cached ? 0 : estimateCostUsd(this.llm.modelId, input, output),
+      cached,
+      ok,
+    });
   }
 
   abstract execute(state: any): Promise<any>;
@@ -46,30 +65,32 @@ export abstract class BaseAgent {
     const sysPrompt = systemOverride || this.systemPrompt();
     const finalMaxTokens = this.safeMaxTokens(sysPrompt, userPrompt, maxTokens);
 
-    const promptHash = hashPrompt([this.model, sysPrompt, userPrompt, temperature, finalMaxTokens]);
+    const promptHash = hashPrompt([this.llm.modelId, sysPrompt, userPrompt, temperature, finalMaxTokens]);
     const cached = getCachedResponse(promptHash);
     if (cached) {
-      console.log(`[llm_cache_hit] Agent: ${this.agentName}, Model: ${this.model}`);
+      this.logCall(Date.now(), undefined, true, true);
       return cached;
     }
 
     // Call OpenAI with retries via the Vercel AI SDK
     let lastError: any;
     for (let attempt = 1; attempt <= 5; attempt++) {
+      const started = Date.now();
       try {
         const response = await generateText({
-          model: this.llmProvider(this.model),
+          model: this.llm.model,
           system: sysPrompt,
           prompt: userPrompt,
-          temperature,
+          temperature: this.temperatureFor(temperature),
           maxOutputTokens: finalMaxTokens,
         });
 
         const content = response.text || '';
-        console.log(`[llm_call_trace] Agent: ${this.agentName}, Model: ${this.model} (via Vercel AI SDK)`);
+        this.logCall(started, response.usage, true);
         setCachedResponse(promptHash, content);
         return content;
       } catch (err) {
+        this.logCall(started, undefined, false);
         lastError = err;
         console.warn(`[llm_call_retry] Agent: ${this.agentName}, Attempt: ${attempt}, Error: ${err}`);
         await new Promise((resolve) => setTimeout(resolve, Math.pow(2, attempt) * 1000));
@@ -101,26 +122,28 @@ export abstract class BaseAgent {
     let lastError: any;
 
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
-      const promptHash = hashPrompt(['object', this.model, sysPrompt, prompt, temperature, finalMaxTokens]);
+      const promptHash = hashPrompt(['object', this.llm.modelId, sysPrompt, prompt, temperature, finalMaxTokens]);
       const cached = getCachedResponse(promptHash);
       if (cached) {
-        console.log(`[llm_cache_hit] Agent: ${this.agentName}, Model: ${this.model}`);
+        this.logCall(Date.now(), undefined, true, true);
         return schema.parse(JSON.parse(cached));
       }
 
+      const started = Date.now();
       try {
-        const { object } = await generateObject({
-          model: this.llmProvider(this.model),
+        const { object, usage } = await generateObject({
+          model: this.llm.model,
           system: sysPrompt,
           prompt,
           schema,
-          temperature,
+          temperature: this.temperatureFor(temperature),
           maxOutputTokens: finalMaxTokens,
         });
-        console.log(`[llm_object_call_trace] Agent: ${this.agentName}, Model: ${this.model}`);
+        this.logCall(started, usage, true);
         setCachedResponse(promptHash, JSON.stringify(object));
         return object as z.infer<T>;
       } catch (err: any) {
+        this.logCall(started, undefined, false);
         lastError = err;
         console.warn(
           `[llm_object_validation_failed_retrying] Agent: ${this.agentName}, Attempt: ${attempt + 1}, Error: ${err.message}`

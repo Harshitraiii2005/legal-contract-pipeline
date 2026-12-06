@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"log"
 
+	"github.com/concord/backend-go/config"
 	"github.com/jackc/pgx/v4"
 	"github.com/jackc/pgx/v4/pgxpool"
-	"github.com/lexai/backend-go/config"
 )
 
 var Pool *pgxpool.Pool

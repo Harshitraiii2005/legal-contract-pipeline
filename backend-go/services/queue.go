@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"log"
 
+	"github.com/concord/backend-go/config"
 	"github.com/go-redis/redis/v8"
-	"github.com/lexai/backend-go/config"
 )
 
 // Queue provides Redis-based job enqueueing for the Node.js pipeline worker.

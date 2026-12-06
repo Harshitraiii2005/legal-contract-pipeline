@@ -16,6 +16,9 @@ export default function App() {
         {/* Catch-all */}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      <p className="disclaimer" role="note">
+        Concord is a portfolio project. Its output is not legal advice.
+      </p>
     </BrowserRouter>
   );
 }
